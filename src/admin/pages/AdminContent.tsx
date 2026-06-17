@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Plus, CreditCard as Edit3, Trash2, Save, X, Loader2, CheckCircle, Star } from 'lucide-react';
+import { Plus, CreditCard as Edit3, Trash2, Loader2, Star } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { ProcessStep, TrustItem, PricingPlan } from '../../types/database';
 

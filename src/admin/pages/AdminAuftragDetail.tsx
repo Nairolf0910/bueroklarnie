@@ -17,8 +17,6 @@ import {
   History,
   Eye,
   EyeOff,
-  PlusCircle,
-  X,
   Tag,
 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';

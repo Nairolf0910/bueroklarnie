@@ -5,14 +5,14 @@ import {
   Upload,
   FileText,
   MessageCircle,
-  Clock,
   CheckCircle,
-  AlertCircle,
-  Loader2,
+  Clock,
   ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { LoadingScreen } from '../components/ui';
+import { RequestStatusBadge } from '../components/ui/StatusBadge';
 import type { ServiceRequest, Profile } from '../types/database';
 
 interface Stats {
@@ -22,15 +22,8 @@ interface Stats {
   totalFiles: number;
 }
 
-const statusConfig: Record<string, { color: string; icon: React.ReactNode; label: string }> = {
-  Eingegangen: { color: 'bg-blue-100 text-blue-700', icon: <Clock className="w-4 h-4" />, label: 'Eingegangen' },
-  'In Prüfung': { color: 'bg-yellow-100 text-yellow-700', icon: <Loader2 className="w-4 h-4 animate-spin" />, label: 'In Prüfung' },
-  Rückfrage: { color: 'bg-orange-100 text-orange-700', icon: <AlertCircle className="w-4 h-4" />, label: 'Rückfrage' },
-  Abgeschlossen: { color: 'bg-green-100 text-green-700', icon: <CheckCircle className="w-4 h-4" />, label: 'Abgeschlossen' },
-};
-
 export function Dashboard() {
-  const { user } = useAuth();
+  const { user, profile: authProfile } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [recentRequests, setRecentRequests] = useState<ServiceRequest[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -44,88 +37,67 @@ export function Dashboard() {
 
   const loadDashboardData = async () => {
     try {
-      // Load profile
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user!.id)
-        .maybeSingle();
-
-      if (!profileData) {
-        // Create profile if it doesn't exist
-        const fullName = user!.user_metadata?.full_name || 'Neuer Benutzer';
-        await supabase.from('profiles').insert({
-          id: user!.id,
-          full_name: fullName,
-          email: user!.email!,
-        });
-        // Set minimal profile
-        setProfile({
-          id: user!.id,
-          email: user!.email!,
-          full_name: fullName,
-          company_name: undefined,
-          role: 'client',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        });
+      // Use auth profile if available, otherwise load from database
+      if (authProfile) {
+        setProfile(authProfile);
       } else {
-        setProfile(profileData);
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user!.id)
+          .maybeSingle();
+
+        if (!profileData) {
+          const fullName = user!.user_metadata?.full_name || 'Neuer Benutzer';
+          await supabase.from('profiles').insert({
+            id: user!.id,
+            full_name: fullName,
+            email: user!.email!,
+          });
+          setProfile({
+            id: user!.id,
+            email: user!.email!,
+            full_name: fullName,
+            company_name: undefined,
+            role: 'client',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        } else {
+          setProfile(profileData);
+        }
       }
 
-      // Load recent requests
-      const { data: requestsData } = await supabase
-        .from('service_requests')
-        .select('*')
-        .eq('user_id', user!.id)
-        .order('created_at', { ascending: false })
-        .limit(5);
+      // Load recent requests and stats in parallel
+      const [requestsResult, statsResult] = await Promise.all([
+        supabase
+          .from('service_requests')
+          .select('*')
+          .eq('user_id', user!.id)
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase.rpc('get_dashboard_stats', { p_user_id: user!.id }),
+      ]);
 
-      setRecentRequests(requestsData || []);
+      setRecentRequests(requestsResult.data || []);
 
-      // Load stats
-      const { count: totalRequests } = await supabase
-        .from('service_requests')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user!.id);
-
-      const { count: completedRequests } = await supabase
-        .from('service_requests')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user!.id)
-        .eq('status', 'Abgeschlossen');
-
-      const { count: pendingRequests } = await supabase
-        .from('service_requests')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user!.id)
-        .in('status', ['Eingegangen', 'In Prüfung', 'Rückfrage']);
-
-      const { count: totalFiles } = await supabase
-        .from('uploaded_files')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user!.id);
-
-      setStats({
-        totalRequests: totalRequests || 0,
-        completedRequests: completedRequests || 0,
-        pendingRequests: pendingRequests || 0,
-        totalFiles: totalFiles || 0,
-      });
-
-      setLoading(false);
+      if (statsResult.data) {
+        setStats({
+          totalRequests: statsResult.data.total_requests || 0,
+          completedRequests: statsResult.data.completed_requests || 0,
+          pendingRequests: statsResult.data.pending_requests || 0,
+          totalFiles: statsResult.data.total_files || 0,
+        });
+      }
     } catch (error) {
       console.error('Error loading dashboard data:', error);
+    } finally {
       setLoading(false);
     }
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-anthracite-50 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-petrol-600" />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
@@ -251,8 +223,8 @@ export function Dashboard() {
                   className="p-6 hover:bg-anthracite-50 transition-colors flex items-center justify-between"
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${statusConfig[request.status]?.color}`}>
-                      {statusConfig[request.status]?.icon}
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-anthracite-100">
+                      <FileText className="w-5 h-5 text-anthracite-600" />
                     </div>
                     <div>
                       <p className="font-medium text-dark-blue-900">{request.title}</p>
@@ -262,9 +234,7 @@ export function Dashboard() {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusConfig[request.status]?.color}`}>
-                      {statusConfig[request.status]?.label}
-                    </span>
+                    <RequestStatusBadge status={request.status} size="sm" />
                     <ArrowRight className="w-5 h-5 text-anthracite-400" />
                   </div>
                 </Link>
