@@ -46,7 +46,6 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-anthracite-50">
-      {/* Mobile overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
@@ -54,13 +53,11 @@ export function AdminLayout() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 bottom-0 w-64 bg-dark-blue-900 text-white z-50 flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Logo */}
         <div className="flex items-center justify-between h-16 px-5 border-b border-white/10 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-petrol-500 rounded-lg flex items-center justify-center">
@@ -76,12 +73,10 @@ export function AdminLayout() {
           </button>
         </div>
 
-        {/* Nav label */}
         <div className="px-5 pt-5 pb-2">
           <p className="text-xs font-semibold uppercase tracking-widest text-white/30">Navigation</p>
         </div>
 
-        {/* Nav items */}
         <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
           {navigation.map((item) => (
             <NavLink
@@ -90,7 +85,7 @@ export function AdminLayout() {
               end={item.exact}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-petrol-600 text-white shadow-lg shadow-petrol-900/30'
                     : 'text-white/60 hover:bg-white/8 hover:text-white'
@@ -108,7 +103,6 @@ export function AdminLayout() {
           ))}
         </nav>
 
-        {/* User + Logout */}
         <div className="flex-shrink-0 p-3 border-t border-white/10">
           <div className="flex items-center gap-3 px-3 py-2.5 mb-1">
             <div className="w-8 h-8 rounded-full bg-petrol-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">
@@ -129,9 +123,7 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      {/* Main content */}
       <div className="lg:pl-64 flex flex-col min-h-screen">
-        {/* Top bar */}
         <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-sm border-b border-anthracite-200 h-16 flex items-center px-4 lg:px-8 gap-4 flex-shrink-0">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -139,28 +131,23 @@ export function AdminLayout() {
           >
             <Menu className="w-5 h-5 text-anthracite-600" />
           </button>
-
-          {/* Breadcrumb */}
           <div className="flex items-center gap-1.5 text-sm">
             <span className="text-anthracite-400">Admin</span>
             <ChevronRight className="w-3.5 h-3.5 text-anthracite-300" />
             <span className="font-semibold text-dark-blue-900">Dashboard</span>
           </div>
-
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto">
             <span className="hidden sm:block text-xs text-anthracite-400 bg-anthracite-100 px-3 py-1.5 rounded-full">
               Backoffice
             </span>
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 p-4 lg:p-8 pb-12">
+        <main className="flex-1 p-4 lg:p-8 pb-6">
           <Outlet />
         </main>
 
-        {/* Admin footer */}
-        <footer className="flex-shrink-0 border-t border-anthracite-200 bg-white px-4 lg:px-8 py-4">
+        <footer className="flex-shrink-0 border-t border-anthracite-200 bg-white px-4 lg:px-8 py-2">
           <p className="text-xs text-anthracite-400 text-center">
             BüroKlarNie Admin · Internes Backoffice · © {new Date().getFullYear()}
           </p>
