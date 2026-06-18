@@ -63,7 +63,7 @@ const stats = [
 const targetGroups = [
   {
     icon: Briefcase,
-    title: 'Solo-Selbstständige',
+    title: 'Solo-Selbständige',
     description: 'Freelancer, Berater und Solo-Unternehmer, die ihre Belege effizient organisieren möchten.',
     features: ['Zeitersparnis', 'Professionelle Aufbereitung', 'Keine Buchhaltungskenntnisse nötig'],
   },
@@ -75,8 +75,8 @@ const targetGroups = [
   },
   {
     icon: Users,
-    title: 'Neue Selbstständige',
-    description: 'Existenzgründer, die von Anfang an eine saubere Belegführung etablieren möchten.',
+    title: 'Neue Selbständige',
+    description: 'Existenzgründer, die von Anfang an eine saubere Belegührung etablieren möchten.',
     features: ['Schneller Einstieg', 'Best-Practices', 'Vermeidung typischer Fehler'],
   },
 ];
@@ -120,7 +120,7 @@ const testimonials = [
   {
     text: 'Als Existenzgründerin wusste ich nicht, wo anfangen. Das Team hat mir gezeigt, wie es richtig geht – schnell, unkompliziert, verlässlich.',
     name: 'Julia R.',
-    role: 'Selbstständige Übersetzerin',
+    role: 'Selbständige Übersetzerin',
     stars: 5,
   },
 ];
@@ -176,8 +176,14 @@ export function Landing() {
 
   return (
     <div className="bg-white">
-      {/* Navigation Bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-anthracite-100">
+      {/* Navigation Bar – safe-area für Notch/Statusleiste */}
+      <header
+        className="fixed left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-anthracite-100"
+        style={{
+          top: 0,
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+        }}
+      >
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <Link to="/" className="flex items-center gap-2">
@@ -239,8 +245,11 @@ export function Landing() {
         </nav>
       </header>
 
-      {/* Hero */}
-      <section className="relative min-h-screen flex items-center bg-gradient-to-br from-dark-blue-900 via-dark-blue-800 to-petrol-900 text-white overflow-hidden pt-16">
+      {/* Hero – Abstand = Navbar-Höhe (64px) + Safe-Area oben */}
+      <section
+        className="relative min-h-screen flex items-center bg-gradient-to-br from-dark-blue-900 via-dark-blue-800 to-petrol-900 text-white overflow-hidden"
+        style={{ paddingTop: 'calc(64px + env(safe-area-inset-top, 0px))' }}
+      >
         <div className="absolute inset-0">
           <div className="absolute top-20 left-10 w-72 h-72 bg-petrol-500/20 rounded-full blur-3xl animate-pulse" />
           <div className="absolute bottom-20 right-10 w-96 h-96 bg-dark-blue-500/30 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' } as React.CSSProperties} />
@@ -252,7 +261,7 @@ export function Landing() {
             <div className={`transition-all duration-1000 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 border border-white/20 rounded-full text-sm text-petrol-200 mb-6">
                 <Zap className="w-4 h-4" />
-                Für Selbstständige in Deutschland
+                Für Selbständige in Deutschland
               </div>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-6">
                 Belege perfekt
@@ -327,7 +336,7 @@ export function Landing() {
           <div className="text-center mb-12">
             <span className="inline-block px-4 py-2 bg-red-100 text-red-700 rounded-full text-sm font-medium mb-4">Das Problem</span>
             <h2 className="text-3xl md:text-4xl font-bold text-dark-blue-900 mb-4">Kennen Sie diese Situationen?</h2>
-            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Als Selbstständiger haben Sie alle Hände voll zu tun. Die Beleg-Organisation bleibt oft bis zum Schluss liegen.</p>
+            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Als Selbständiger haben Sie alle Hände voll zu tun. Die Beleg-Organisation bleibt oft bis zum Schluss liegen.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-8">
             {[{Icon: AlertTriangle, title: 'Fehlende oder fehlerhafte Rechnungen', text: 'Nicht alle Ausgaben sind korrekt dokumentiert. Fehlende Angaben machen die Zuordnung für den Steuerberater schwierig.'},{Icon: FileSpreadsheet, title: 'Unstrukturierte Belegsammlung', text: 'Quittungen, Rechnungen und Bankauszüge liegen unsortiert vor. Der Überblick geht verloren und wichtige Dokumente fehlen.'},{Icon: Clock, title: 'Stress vor Abgabefristen', text: 'Kurz vor der Frist beginnt hektisches Sortieren. Fehler schleichen sich ein, der Steuerberater wartet.'}].map(({Icon, title, text}, i) => (
@@ -404,7 +413,7 @@ export function Landing() {
           <div className="text-center mb-12">
             <span className="inline-block px-4 py-2 bg-dark-blue-100 text-dark-blue-700 rounded-full text-sm font-medium mb-4">Für wen?</span>
             <h2 className="text-3xl md:text-4xl font-bold text-dark-blue-900 mb-4">Unsere Zielgruppe</h2>
-            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Speziell entwickelt für Selbstständige, die Wert auf strukturierte Belegführung legen.</p>
+            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Speziell entwickelt für Selbständige, die Wert auf strukturierte Belegührung legen.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-8">
             {targetGroups.map((group, index) => (
@@ -490,7 +499,7 @@ export function Landing() {
               <h2 className="text-3xl md:text-4xl font-bold mb-6">Ein Mensch,<br />kein Konzern.</h2>
               <p className="text-anthracite-300 leading-relaxed mb-6">
                 Hi, ich bin Florian – und ich baue BüroKlarNie auf, weil ich selbst gesehen habe,
-                wie viel Zeit Selbstständige mit Belegchaos verschwenden, statt ihr eigentliches Geschäft voranzubringen.
+                wie viel Zeit Selbständige mit Belegchaos verschwenden, statt ihr eigentliches Geschäft voranzubringen.
               </p>
               <p className="text-anthracite-300 leading-relaxed mb-8">
                 BüroKlarNie ist kein anonymes Unternehmen. Jede Anfrage landet direkt bei mir.
@@ -616,9 +625,7 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════
-          KONTAKT – echte Daten
-      ════════════════════════════════════ */}
+      {/* Kontakt */}
       <section id="kontakt" className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-12">
@@ -673,7 +680,7 @@ export function Landing() {
                 <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0"><MessageSquare className="w-6 h-6" /></div>
                 <div>
                   <p className="font-semibold">Direkt per WhatsApp</p>
-                  <p className="text-sm text-green-100">Schnell & unkompliziert – 01744 731413</p>
+                  <p className="text-sm text-green-100">Schnell &amp; unkompliziert – 01744 731413</p>
                 </div>
               </a>
             </div>
@@ -699,15 +706,13 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════
-          FOOTER – echte Daten
-      ════════════════════════════════════ */}
+      {/* Footer */}
       <footer className="bg-dark-blue-900 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-4 gap-8 mb-8">
             <div>
               <div className="flex items-center gap-2 mb-4"><FileCheck className="w-8 h-8 text-petrol-400" /><span className="text-xl font-bold">BüroKlarNie</span></div>
-              <p className="text-anthracite-400 text-sm leading-relaxed">Professionelle Beleg-Organisation für Selbstständige. Persönlich betreut von Florian Bock.</p>
+              <p className="text-anthracite-400 text-sm leading-relaxed">Professionelle Organisation und Prüfung Ihrer Belege für die steuerliche EÜR-Vorbereitung. Persönlich betreut von Florian Bock.</p>
             </div>
             <div>
               <h4 className="font-semibold mb-4">Navigation</h4>
@@ -733,14 +738,14 @@ export function Landing() {
                 <li><a href="mailto:bueroklarnie@gmail.com" className="hover:text-white transition-colors">bueroklarnie@gmail.com</a></li>
                 <li><a href="tel:+491794394886" className="hover:text-white transition-colors">01794 / 394886</a></li>
                 <li><a href="https://wa.me/491744731413" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">WhatsApp: 01744 731413</a></li>
-                <li className="text-anthracite-500 text-xs pt-1">Annenstraße 37, 06406 Bernburg</li>
+                <li className="text-anthracite-500 text-xs pt-1">Annenstraße 37, 06406 Bernburg (Saale)</li>
               </ul>
             </div>
           </div>
           <div className="pt-8 border-t border-dark-blue-700 flex flex-col sm:flex-row justify-between items-center gap-4">
             <p className="text-anthracite-400 text-sm">© {new Date().getFullYear()} BüroKlarNie – Florian Bock. Alle Rechte vorbehalten.</p>
             <div className="bg-dark-blue-800 p-3 rounded-lg">
-              <p className="text-xs text-anthracite-400">Hinweis: Keine steuerliche oder rechtliche Beratung.</p>
+              <p className="text-xs text-anthracite-400">Keine Steuerberatung – Nur organisatorische Vorbereitung</p>
             </div>
           </div>
         </div>
