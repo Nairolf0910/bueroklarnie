@@ -1,12 +1,8 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
 
-interface AdminRouteProps {
-  children: React.ReactNode;
-}
-
-export function AdminRoute({ children }: AdminRouteProps) {
+export function AdminRoute() {
   const { user, isAdmin, loading } = useAuth();
 
   if (loading) {
@@ -17,15 +13,13 @@ export function AdminRoute({ children }: AdminRouteProps) {
     );
   }
 
-  // Not logged in → redirect to login
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // Logged in but not admin → redirect to dashboard
   if (!isAdmin) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  return <>{children}</>;
+  return <Outlet />;
 }
