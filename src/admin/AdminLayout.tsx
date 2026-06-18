@@ -53,6 +53,7 @@ export function AdminLayout() {
         />
       )}
 
+      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 bottom-0 w-64 bg-dark-blue-900 text-white z-50 flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -123,8 +124,9 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <div className="lg:pl-64 flex flex-col min-h-screen">
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-sm border-b border-anthracite-200 h-16 flex items-center px-4 lg:px-8 gap-4 flex-shrink-0">
+      {/* Main */}
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-sm border-b border-anthracite-200 h-16 flex items-center px-4 lg:px-8 gap-4">
           <button
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden p-2 rounded-lg hover:bg-anthracite-100 transition-colors"
@@ -143,15 +145,9 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 pb-6">
+        <main className="p-4 lg:p-8 pb-6">
           <Outlet />
         </main>
-
-        <footer className="flex-shrink-0 border-t border-anthracite-200 bg-white px-4 lg:px-8 py-2">
-          <p className="text-xs text-anthracite-400 text-center">
-            BüroKlarNie Admin · Internes Backoffice · © {new Date().getFullYear()}
-          </p>
-        </footer>
       </div>
     </div>
   );
