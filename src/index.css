@@ -9,8 +9,6 @@
     font-family: Inter, system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     overflow-x: hidden;
-    /* Safe-area oben (Statusleiste / Notch) */
-    padding-top: env(safe-area-inset-top);
   }
 
   body {
@@ -42,7 +40,6 @@
     word-break: break-all;
   }
 
-  /* Utility-Klassen für Safe-Area – bei Bedarf direkt an Elementen nutzbar */
   .safe-top    { padding-top:    env(safe-area-inset-top); }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
   .safe-left   { padding-left:   env(safe-area-inset-left); }
