@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FileCheck, Mail, Lock, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -11,6 +11,9 @@ export function Login() {
   const [loading, setLoading] = useState(false);
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectTo = new URLSearchParams(location.search).get('redirect') || null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,6 +25,11 @@ export function Login() {
     if (error) {
       setError('E-Mail oder Passwort ist falsch.');
       setLoading(false);
+      return;
+    }
+
+    if (redirectTo) {
+      navigate(redirectTo);
       return;
     }
 
@@ -55,7 +63,7 @@ export function Login() {
         </h2>
         <p className="mt-2 text-center text-sm text-anthracite-600">
           Oder{' '}
-          <Link to="/register" className="font-medium text-petrol-600 hover:text-petrol-500">
+          <Link to="/registrieren" className="font-medium text-petrol-600 hover:text-petrol-500">
             ein neues Konto erstellen
           </Link>
         </p>

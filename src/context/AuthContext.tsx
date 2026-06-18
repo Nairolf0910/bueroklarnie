@@ -45,7 +45,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // 1. Get initial session and wait for profile before setting loading=false
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
@@ -57,8 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    // 2. Listen for auth changes (login, logout, token refresh)
-    // Wrap async work in IIFE to avoid deadlock (onAuthStateChange runs synchronously)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
@@ -91,7 +88,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) return { error };
-
       return { error: null };
     } catch (err) {
       return { error: err as Error };
@@ -106,7 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) return { error };
-
       return { error: null };
     } catch (err) {
       return { error: err as Error };
@@ -114,11 +109,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    setLoading(true);
     await supabase.auth.signOut();
-      setUser(null);
-      setSession(null);
-      setProfile(null);
-  // Kein Hard-Reload – ProtectedRoute / AdminRoute übernehmen die Weiterleitung
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setLoading(false);
   };
 
   const isAdmin = profile?.role === 'admin';

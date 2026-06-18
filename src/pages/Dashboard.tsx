@@ -2,13 +2,13 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileCheck, Upload, FileText, MessageCircle,
-  CheckCircle, Clock, ArrowRight, Sparkles, ListChecks,
+  CheckCircle, Clock, ArrowRight, Sparkles, ListChecks, AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SkeletonStats, SkeletonList } from '../components/ui';
 import { RequestStatusBadge } from '../components/ui/StatusBadge';
-import type { ServiceRequest, Profile } from '../types/database';
+import type { ServiceRequest } from '../types/database';
 
 interface Stats {
   totalRequests: number;
@@ -18,11 +18,11 @@ interface Stats {
 }
 
 export function Dashboard() {
-  const { user, profile: authProfile } = useAuth();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const { user, profile } = useAuth();
   const [recentRequests, setRecentRequests] = useState<ServiceRequest[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) loadDashboardData();
@@ -30,32 +30,34 @@ export function Dashboard() {
 
   const loadDashboardData = async () => {
     try {
-      if (authProfile) {
-        setProfile(authProfile);
-      } else {
-        const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user!.id).maybeSingle();
-        if (!profileData) {
-          const fullName = user!.user_metadata?.full_name || 'Neuer Benutzer';
-          await supabase.from('profiles').insert({ id: user!.id, full_name: fullName, email: user!.email! });
-          setProfile({ id: user!.id, email: user!.email!, full_name: fullName, company_name: undefined, role: 'client', created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
-        } else { setProfile(profileData); }
-      }
+      setError(null);
       const [requestsResult, statsResult] = await Promise.all([
         supabase.from('service_requests').select('*').eq('user_id', user!.id).order('created_at', { ascending: false }).limit(5),
         supabase.rpc('get_dashboard_stats', { p_user_id: user!.id }),
       ]);
+
+      if (requestsResult.error) throw requestsResult.error;
       setRecentRequests(requestsResult.data || []);
+
       if (statsResult.data) {
-        setStats({ totalRequests: statsResult.data.total_requests || 0, completedRequests: statsResult.data.completed_requests || 0, pendingRequests: statsResult.data.pending_requests || 0, totalFiles: statsResult.data.total_files || 0 });
+        setStats({
+          totalRequests: statsResult.data.total_requests || 0,
+          completedRequests: statsResult.data.completed_requests || 0,
+          pendingRequests: statsResult.data.pending_requests || 0,
+          totalFiles: statsResult.data.total_files || 0,
+        });
       }
-    } catch (error) { console.error('Error loading dashboard data:', error); }
-    finally { setLoading(false); }
+    } catch (err) {
+      console.error('Error loading dashboard data:', err);
+      setError('Daten konnten nicht geladen werden. Bitte Seite neu laden.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const firstName = profile?.full_name?.split(' ')[0] || 'zurück';
   const isNewUser = !stats || (stats.totalRequests === 0 && stats.totalFiles === 0);
 
-  // Skeleton während Laden
   if (loading) {
     return (
       <div className="min-h-screen bg-anthracite-50" style={{ paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
@@ -63,6 +65,24 @@ export function Dashboard() {
           <div className="h-8 bg-anthracite-200 rounded w-48 animate-pulse" />
           <SkeletonStats />
           <SkeletonList items={3} />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-anthracite-50 flex items-center justify-center">
+        <div className="bg-white rounded-xl border border-red-200 p-8 max-w-md w-full mx-4 text-center">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-lg font-semibold text-dark-blue-900 mb-2">Fehler beim Laden</h2>
+          <p className="text-anthracite-600 text-sm mb-4">{error}</p>
+          <button
+            onClick={() => { setLoading(true); loadDashboardData(); }}
+            className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium hover:bg-petrol-700 transition-colors"
+          >
+            Erneut versuchen
+          </button>
         </div>
       </div>
     );
@@ -83,7 +103,7 @@ export function Dashboard() {
               </div>
             </div>
             <div className="mb-8 bg-white rounded-xl border border-anthracite-100 p-6">
-              <div className="flex items-center gap-2 mb-5"><ListChecks className="w-5 h-5 text-petrol-600" /><h2 className="text-lg font-semibold text-dark-blue-900">So geht’s in 3 Schritten</h2></div>
+              <div className="flex items-center gap-2 mb-5"><ListChecks className="w-5 h-5 text-petrol-600" /><h2 className="text-lg font-semibold text-dark-blue-900">So geht's in 3 Schritten</h2></div>
               <div className="grid md:grid-cols-3 gap-4">
                 <div className="flex items-start gap-3 p-4 bg-petrol-50 rounded-xl border border-petrol-100"><div className="w-8 h-8 bg-petrol-600 text-white rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">1</div><div><p className="font-medium text-dark-blue-900">Auftrag erstellen</p><p className="text-sm text-anthracite-500 mt-0.5">Beschreiben Sie kurz, was wir für Sie tun sollen.</p></div></div>
                 <div className="flex items-start gap-3 p-4 bg-anthracite-50 rounded-xl border border-anthracite-100"><div className="w-8 h-8 bg-anthracite-400 text-white rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">2</div><div><p className="font-medium text-dark-blue-900">Belege hochladen</p><p className="text-sm text-anthracite-500 mt-0.5">Laden Sie Rechnungen, Quittungen & Kontoauszüge hoch.</p></div></div>
@@ -102,7 +122,6 @@ export function Dashboard() {
               <Link to="/upload" className="bg-petrol-600 hover:bg-petrol-700 rounded-xl p-6 text-white flex items-center gap-6 transition-colors group"><div className="w-16 h-16 bg-white/20 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform"><Upload className="w-8 h-8" /></div><div><h2 className="text-xl font-semibold mb-1">Belege hochladen</h2><p className="text-petrol-200">Rechnungen, Quittungen und mehr</p></div><ArrowRight className="w-6 h-6 ml-auto" /></Link>
               <Link to="/request/new" className="bg-dark-blue-900 hover:bg-dark-blue-800 rounded-xl p-6 text-white flex items-center gap-6 transition-colors group"><div className="w-16 h-16 bg-white/10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform"><FileText className="w-8 h-8" /></div><div><h2 className="text-xl font-semibold mb-1">Neuen Auftrag erstellen</h2><p className="text-anthracite-300">Prüfung beantragen</p></div><ArrowRight className="w-6 h-6 ml-auto" /></Link>
             </div>
-            {stats && <SkeletonStats key="loaded" />}
             {stats && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                 <div className="bg-white rounded-xl p-5 border border-anthracite-100"><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-petrol-100 rounded-lg flex items-center justify-center"><FileText className="w-5 h-5 text-petrol-600" /></div><p className="text-sm text-anthracite-600">Aufträge</p></div><p className="text-3xl font-bold text-dark-blue-900">{stats.totalRequests}</p></div>
