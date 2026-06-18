@@ -13,6 +13,7 @@ export function Footer() {
             </div>
             <p className="text-anthracite-300 text-sm leading-relaxed">
               Professionelle Organisation und Prüfung Ihrer Belege für die steuerliche EÜR-Vorbereitung.
+              Persönlich betreut von Florian Bock.
             </p>
           </div>
 
@@ -35,8 +36,24 @@ export function Footer() {
           <div>
             <h3 className="text-lg font-semibold mb-4">Kontakt</h3>
             <ul className="space-y-2 text-anthracite-300 text-sm">
-              <li>E-Mail: kontakt@bueroklarnie.de</li>
-              <li>Telefon: +49 30 12345678</li>
+              <li>
+                <a href="mailto:bueroklarnie@gmail.com" className="hover:text-white transition-colors">
+                  bueroklarnie@gmail.com
+                </a>
+              </li>
+              <li>
+                <a href="tel:+491794394886" className="hover:text-white transition-colors">
+                  01794 / 394886
+                </a>
+              </li>
+              <li>
+                <a href="https://wa.me/491744731413" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
+                  WhatsApp: 01744 731413
+                </a>
+              </li>
+              <li className="text-anthracite-500 text-xs pt-1">
+                Annenstraße 37, 06406 Bernburg (Saale)
+              </li>
             </ul>
           </div>
         </div>
@@ -50,7 +67,7 @@ export function Footer() {
 
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
             <p className="text-anthracite-400 text-sm">
-              © {new Date().getFullYear()} BüroKlarNie. Alle Rechte vorbehalten.
+              © {new Date().getFullYear()} BüroKlarNie – Florian Bock. Alle Rechte vorbehalten.
             </p>
             <p className="text-anthracite-400 text-xs">
               Keine Steuerberatung – Nur organisatorische Vorbereitung

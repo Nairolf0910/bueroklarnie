@@ -1,79 +1,70 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { Header } from './components/Header';
-import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
+import { Header } from './components/Header';
+import { Footer } from './components/Footer';
+import { OfflineBanner } from './components/ui/OfflineBanner';
+import { ToastProvider } from './components/ui/Toast';
+
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Upload } from './pages/Upload';
 import { Requests } from './pages/Requests';
-import { NewRequest } from './pages/NewRequest';
 import { RequestDetail } from './pages/RequestDetail';
+import { NewRequest } from './pages/NewRequest';
+import { Notifications } from './pages/Notifications';
+import { Profile } from './pages/Profile';
 import { Contact } from './pages/Contact';
+import { FAQ } from './pages/FAQ';
 import { Impressum } from './pages/Impressum';
 import { Datenschutz } from './pages/Datenschutz';
-import { Notifications } from './pages/Notifications';
-import { FAQ } from './pages/FAQ';
 
-// Admin imports
-import { AdminLayout } from './admin/AdminLayout';
-import { AdminDashboard } from './admin/pages/AdminDashboard';
-import { AdminKunden } from './admin/pages/AdminKunden';
-import { AdminKundeDetail } from './admin/pages/AdminKundeDetail';
-import { AdminAuftraege } from './admin/pages/AdminAuftraege';
-import { AdminAuftragDetail } from './admin/pages/AdminAuftragDetail';
-import { AdminDateien } from './admin/pages/AdminDateien';
-import { AdminNotizen } from './admin/pages/AdminNotizen';
-import { AdminAufgaben } from './admin/pages/AdminAufgaben';
-import { AdminFAQ } from './admin/pages/AdminFAQ';
-import { AdminContent } from './admin/pages/AdminContent';
-import { AdminKontakte } from './admin/pages/AdminKontakte';
+import { AdminDashboard } from '../src/admin/pages/AdminDashboard';
+import { AdminAuftragDetail } from '../src/admin/pages/AdminAuftragDetail';
 
-function App() {
+export default function App() {
   return (
     <AuthProvider>
       <Router>
+        <OfflineBanner />
+        {/* Toast global überall verfügbar */}
+        <ToastProvider />
         <div className="min-h-screen flex flex-col">
-          <Routes>
-            <Route path="/" element={<><main className="flex-1"><Landing /></main><Footer /></>} />
-            <Route path="/faq" element={<><Header /><main className="flex-1"><FAQ /></main><Footer /></>} />
-            <Route path="/kontakt" element={<><Header /><main className="flex-1"><Contact /></main><Footer /></>} />
-            <Route path="/impressum" element={<><Header /><main className="flex-1"><Impressum /></main><Footer /></>} />
-            <Route path="/datenschutz" element={<><Header /><main className="flex-1"><Datenschutz /></main><Footer /></>} />
-
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-
-            <Route path="/dashboard" element={<ProtectedRoute><><Header /><main className="flex-1"><Dashboard /></main><Footer /></></ProtectedRoute>} />
-            <Route path="/upload" element={<ProtectedRoute><><Header /><main className="flex-1"><Upload /></main><Footer /></></ProtectedRoute>} />
-            <Route path="/requests" element={<ProtectedRoute><><Header /><main className="flex-1"><Requests /></main><Footer /></></ProtectedRoute>} />
-            <Route path="/requests/:id" element={<ProtectedRoute><><Header /><main className="flex-1"><RequestDetail /></main><Footer /></></ProtectedRoute>} />
-            <Route path="/request/new" element={<ProtectedRoute><><Header /><main className="flex-1"><NewRequest /></main><Footer /></></ProtectedRoute>} />
-            <Route path="/notifications" element={<ProtectedRoute><><Header /><main className="flex-1"><Notifications /></main><Footer /></></ProtectedRoute>} />
-
-            <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
-              <Route index element={<AdminDashboard />} />
-              <Route path="kunden" element={<AdminKunden />} />
-              <Route path="kunden/:id" element={<AdminKundeDetail />} />
-              <Route path="auftraege" element={<AdminAuftraege />} />
-              <Route path="auftraege/:id" element={<AdminAuftragDetail />} />
-              <Route path="dateien" element={<AdminDateien />} />
-              <Route path="kontakte" element={<AdminKontakte />} />
-              <Route path="notizen" element={<AdminNotizen />} />
-              <Route path="aufgaben" element={<AdminAufgaben />} />
-              <Route path="faq" element={<AdminFAQ />} />
-              <Route path="inhalte" element={<AdminContent />} />
-            </Route>
-
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Header />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/registrieren" element={<Register />} />
+              <Route path="/passwort-vergessen" element={<ForgotPassword />} />
+              <Route path="/passwort-reset" element={<ResetPassword />} />
+              <Route path="/faq" element={<FAQ />} />
+              <Route path="/impressum" element={<Impressum />} />
+              <Route path="/datenschutz" element={<Datenschutz />} />
+              <Route path="/kontakt" element={<Contact />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/upload" element={<Upload />} />
+                <Route path="/requests" element={<Requests />} />
+                <Route path="/requests/:id" element={<RequestDetail />} />
+                <Route path="/request/new" element={<NewRequest />} />
+                <Route path="/benachrichtigungen" element={<Notifications />} />
+                <Route path="/profil" element={<Profile />} />
+              </Route>
+              <Route element={<AdminRoute />}>
+                <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/requests/:id" element={<AdminAuftragDetail />} />
+              </Route>
+            </Routes>
+          </main>
+          <Footer />
         </div>
       </Router>
     </AuthProvider>
   );
 }
-
-export default App;

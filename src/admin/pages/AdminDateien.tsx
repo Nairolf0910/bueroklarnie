@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 import type { UploadedFile } from '../../types/database';
 
 interface FileWithDetails extends UploadedFile {
@@ -24,7 +25,25 @@ const categoryConfig: Record<string, { color: string; label: string }> = {
   Sonstiges: { color: 'bg-gray-100 text-gray-700', label: 'Sonstiges' },
 };
 
+// Hilfsfunktion: Audit-Log Eintrag schreiben
+async function logFileAccess(
+  userId: string,
+  filePath: string,
+  action: 'upload' | 'download' | 'delete' | 'view'
+) {
+  try {
+    await supabase.from('file_access_log').insert({
+      user_id: userId,
+      file_path: filePath,
+      action,
+    });
+  } catch (err) {
+    console.error('Audit-Log Fehler:', err);
+  }
+}
+
 export function AdminDateien() {
+  const { user } = useAuth();
   const [files, setFiles] = useState<FileWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -37,7 +56,6 @@ export function AdminDateien() {
   const loadFiles = async () => {
     setLoading(true);
     try {
-      // 1) Dateien laden
       let query = supabase
         .from('uploaded_files')
         .select('*')
@@ -54,7 +72,6 @@ export function AdminDateien() {
         return;
       }
 
-      // 2) Profile separat laden (user_id)
       const userIds = [...new Set(fileData.map((f) => f.user_id).filter(Boolean))];
       const requestIds = [...new Set(fileData.map((f) => f.request_id).filter(Boolean))];
 
@@ -67,7 +84,6 @@ export function AdminDateien() {
           : Promise.resolve({ data: [] }),
       ]);
 
-      // Lookup Maps
       const profileMap: Record<string, { full_name: string; email: string }> = {};
       (profileData || []).forEach((p) => { profileMap[p.id] = p; });
 
@@ -107,6 +123,10 @@ export function AdminDateien() {
         .from('documents')
         .createSignedUrl(file.file_path, 3600);
       if (error) throw error;
+
+      // ✅ Audit-Log: Download protokollieren
+      if (user) await logFileAccess(user.id, file.file_path, 'download');
+
       window.open(data.signedUrl, '_blank');
     } catch (error) {
       console.error('Error downloading file:', error);
@@ -118,6 +138,10 @@ export function AdminDateien() {
     try {
       await supabase.storage.from('documents').remove([file.file_path]);
       await supabase.from('uploaded_files').delete().eq('id', file.id);
+
+      // ✅ Audit-Log: Löschen protokollieren
+      if (user) await logFileAccess(user.id, file.file_path, 'delete');
+
       setFiles((prev) => prev.filter((f) => f.id !== file.id));
     } catch (error) {
       console.error('Error deleting file:', error);

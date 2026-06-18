@@ -1,10 +1,6 @@
-import { Header } from '../components/Header';
-import { Footer } from '../components/Footer';
-
 export function Impressum() {
   return (
-    <div className="min-h-screen bg-anthracite-50">
-      <Header />
+    <div className="min-h-screen bg-anthracite-50 pt-16">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <h1 className="text-4xl font-bold text-dark-blue-900 mb-8">Impressum</h1>
 
@@ -15,17 +11,18 @@ export function Impressum() {
             </h2>
             <p className="text-anthracite-600 leading-relaxed">
               BüroKlarNie<br />
-              Max Mustermann<br />
-              Musterstraße 123<br />
-              10115 Berlin
+              Florian Bock<br />
+              Annenstraße 37<br />
+              06406 Bernburg (Saale)
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold text-dark-blue-900 mb-4">Kontakt</h2>
             <p className="text-anthracite-600 leading-relaxed">
-              Telefon: +49 30 12345678<br />
-              E-Mail: kontakt@bueroklarnie.de
+              Telefon: <a href="tel:+491794394886" className="text-petrol-600 hover:text-petrol-700">01794 / 394886</a><br />
+              WhatsApp: <a href="https://wa.me/491744731413" target="_blank" rel="noopener noreferrer" className="text-petrol-600 hover:text-petrol-700">01744 731413</a><br />
+              E-Mail: <a href="mailto:bueroklarnie@gmail.com" className="text-petrol-600 hover:text-petrol-700">bueroklarnie@gmail.com</a>
             </p>
           </section>
 
@@ -43,7 +40,7 @@ export function Impressum() {
             </h2>
             <p className="text-anthracite-600 leading-relaxed">
               Berufsbezeichnung: Organisationsdienstleister für Belege<br />
-              Zuständige Kammer: Industrie- und Handelskammer Berlin<br />
+              Zuständige Kammer: Industrie- und Handelskammer Halle-Dessau<br />
               Es gelten keine berufsrechtlichen Regelungen.
             </p>
           </section>
@@ -53,9 +50,9 @@ export function Impressum() {
               Verantwortlich für den Inhalt nach § 55 Abs. 2 RStV
             </h2>
             <p className="text-anthracite-600 leading-relaxed">
-              Max Mustermann<br />
-              Musterstraße 123<br />
-              10115 Berlin
+              Florian Bock<br />
+              Annenstraße 37<br />
+              06406 Bernburg (Saale)
             </p>
           </section>
 
@@ -116,7 +113,6 @@ export function Impressum() {
           </section>
         </div>
       </div>
-      <Footer />
     </div>
   );
 }

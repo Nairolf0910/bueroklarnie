@@ -14,6 +14,10 @@ import {
   Calendar,
   Activity,
   FileCheck,
+  Bell,
+  FolderX,
+  HelpCircle,
+  UserPlus,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
@@ -26,6 +30,8 @@ interface Stats {
   totalNotes: number;
   newClientsThisWeek: number;
   requestsThisWeek: number;
+  openWithoutFiles: number;
+  requestsWithQuestions: number;
 }
 
 interface RecentRequest {
@@ -54,6 +60,14 @@ interface RecentNote {
   service_requests: { title: string } | null;
 }
 
+interface AdminNotification {
+  id: string;
+  event_type: string;
+  event_label: string;
+  created_at: string;
+  request_id: string | null;
+}
+
 const statusConfig: Record<string, { color: string; bgColor: string; icon: React.ReactNode; label: string }> = {
   Eingegangen: { color: 'text-blue-700', bgColor: 'bg-blue-100', icon: <Clock className="w-4 h-4" />, label: 'Eingegangen' },
   'In Prüfung': { color: 'text-yellow-700', bgColor: 'bg-yellow-100', icon: <Loader2 className="w-4 h-4 animate-spin" />, label: 'In Prüfung' },
@@ -66,6 +80,7 @@ export function AdminDashboard() {
   const [recentRequests, setRecentRequests] = useState<RecentRequest[]>([]);
   const [recentUploads, setRecentUploads] = useState<RecentUpload[]>([]);
   const [recentNotes, setRecentNotes] = useState<RecentNote[]>([]);
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -105,19 +120,37 @@ export function AdminDashboard() {
         .from('notes')
         .select('*', { count: 'exact', head: true });
 
-      // New clients this week
       const oneWeekAgo = new Date();
       oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
       const { count: newClientsThisWeek } = await supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
         .gte('created_at', oneWeekAgo.toISOString());
 
-      // Requests this week
       const { count: requestsThisWeek } = await supabase
         .from('service_requests')
         .select('*', { count: 'exact', head: true })
         .gte('created_at', oneWeekAgo.toISOString());
+
+      // Offene Aufträge ohne Dateien
+      const { data: openRequestIds } = await supabase
+        .from('service_requests')
+        .select('id')
+        .in('status', ['Eingegangen', 'In Prüfung', 'Rückfrage']);
+      const allOpenIds = (openRequestIds || []).map((r: { id: string }) => r.id);
+      let openWithoutFiles = 0;
+      if (allOpenIds.length > 0) {
+        const { data: withFiles } = await supabase
+          .from('uploaded_files')
+          .select('request_id')
+          .in('request_id', allOpenIds);
+        const idsWithFiles = new Set((withFiles || []).map((f: { request_id: string }) => f.request_id));
+        openWithoutFiles = allOpenIds.filter((id: string) => !idsWithFiles.has(id)).length;
+      }
+
+      // Aufträge mit Rückfragen
+      const requestsWithQuestions = requestsByStatus['Rückfrage'] || 0;
 
       setStats({
         totalClients: totalClients || 0,
@@ -128,18 +161,14 @@ export function AdminDashboard() {
         totalNotes: totalNotes || 0,
         newClientsThisWeek: newClientsThisWeek || 0,
         requestsThisWeek: requestsThisWeek || 0,
+        openWithoutFiles,
+        requestsWithQuestions,
       });
 
-      // Recent requests with profiles
+      // Recent requests
       const { data: requestsData } = await supabase
         .from('service_requests')
-        .select(`
-          id,
-          title,
-          status,
-          created_at,
-          profiles ( full_name, email )
-        `)
+        .select(`id, title, status, created_at, profiles ( full_name, email )`)
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -151,13 +180,7 @@ export function AdminDashboard() {
       // Recent uploads
       const { data: uploadsData } = await supabase
         .from('uploaded_files')
-        .select(`
-          id,
-          file_name,
-          category,
-          created_at,
-          profiles ( full_name )
-        `)
+        .select(`id, file_name, category, created_at, profiles ( full_name )`)
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -169,15 +192,7 @@ export function AdminDashboard() {
       // Recent notes
       const { data: notesData, error: notesError } = await supabase
         .from('notes')
-        .select(`
-          id,
-          content,
-          is_from_admin,
-          created_at,
-          user_id,
-          request_id,
-          service_requests ( title )
-        `)
+        .select(`id, content, is_from_admin, created_at, user_id, request_id, service_requests ( title )`)
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -194,6 +209,14 @@ export function AdminDashboard() {
           service_requests: Array.isArray(n.service_requests) ? n.service_requests[0] : n.service_requests,
         })) as RecentNote[]);
       }
+
+      // Admin notifications from request_events
+      const { data: notifData } = await supabase
+        .from('request_events')
+        .select('id, event_type, event_label, created_at, request_id')
+        .order('created_at', { ascending: false })
+        .limit(5);
+      setAdminNotifications((notifData || []) as AdminNotification[]);
 
       setLoading(false);
     } catch (error) {
@@ -272,6 +295,63 @@ export function AdminDashboard() {
             <p className="text-3xl font-bold">{stats?.requestsByStatus?.['Abgeschlossen'] || 0}</p>
             <p className="text-green-200 text-sm mt-1">Abgeschlossen</p>
           </div>
+        </div>
+      </div>
+
+      {/* Fokus heute */}
+      <div className="bg-white rounded-2xl border border-anthracite-200 p-6">
+        <h2 className="text-lg font-semibold text-dark-blue-900 mb-4 flex items-center gap-2">
+          <Activity className="w-5 h-5 text-petrol-600" />
+          Fokus heute
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Link
+            to="/admin/auftraege"
+            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 transition-colors group"
+          >
+            <div className="flex items-center gap-3">
+              <FolderX className="w-5 h-5 text-red-600" />
+              <div>
+                <p className="text-sm font-medium text-dark-blue-900">Ohne Unterlagen</p>
+                <p className="text-xs text-anthracite-500">Offene Aufträge ohne Dateien</p>
+              </div>
+            </div>
+            <span className="text-lg font-bold text-red-600 group-hover:scale-110 transition-transform">
+              {stats?.openWithoutFiles || 0}
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/aufgaben"
+            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-orange-50 border border-orange-200 hover:bg-orange-100 transition-colors group"
+          >
+            <div className="flex items-center gap-3">
+              <HelpCircle className="w-5 h-5 text-orange-600" />
+              <div>
+                <p className="text-sm font-medium text-dark-blue-900">Rückfragen offen</p>
+                <p className="text-xs text-anthracite-500">Warten auf Kundenantwort</p>
+              </div>
+            </div>
+            <span className="text-lg font-bold text-orange-600 group-hover:scale-110 transition-transform">
+              {stats?.requestsWithQuestions || 0}
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/kunden"
+            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-petrol-50 border border-petrol-200 hover:bg-petrol-100 transition-colors group"
+          >
+            <div className="flex items-center gap-3">
+              <UserPlus className="w-5 h-5 text-petrol-600" />
+              <div>
+                <p className="text-sm font-medium text-dark-blue-900">Neue Kunden</p>
+                <p className="text-xs text-anthracite-500">Diese Woche registriert</p>
+              </div>
+            </div>
+            <span className="text-lg font-bold text-petrol-600 group-hover:scale-110 transition-transform">
+              {stats?.newClientsThisWeek || 0}
+            </span>
+          </Link>
         </div>
       </div>
 
@@ -415,8 +495,35 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      {/* Recent Uploads & Notes */}
-      <div className="grid lg:grid-cols-2 gap-6">
+      {/* Notifications & Recent Uploads & Notes */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Admin Notifications */}
+        <div className="bg-white rounded-2xl border border-anthracite-200 overflow-hidden">
+          <div className="p-4 border-b border-anthracite-100 flex items-center gap-2">
+            <Bell className="w-5 h-5 text-petrol-600" />
+            <h2 className="text-lg font-semibold text-dark-blue-900">Benachrichtigungen</h2>
+          </div>
+          {adminNotifications.length === 0 ? (
+            <div className="p-8 text-center">
+              <Bell className="w-10 h-10 text-anthracite-300 mx-auto mb-3" />
+              <p className="text-anthracite-500 text-sm">Keine neuen Ereignisse</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-anthracite-100 max-h-72 overflow-y-auto">
+              {adminNotifications.map((notif) => (
+                <div key={notif.id} className="p-3 hover:bg-anthracite-50 transition-colors">
+                  <p className="text-sm font-medium text-dark-blue-900 leading-snug">{notif.event_label}</p>
+                  <p className="text-xs text-anthracite-400 mt-0.5">
+                    {new Date(notif.created_at).toLocaleDateString('de-DE', {
+                      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                    })}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Recent Uploads */}
         <div className="bg-white rounded-2xl border border-anthracite-200 overflow-hidden">
           <div className="p-4 border-b border-anthracite-100 flex justify-between items-center">

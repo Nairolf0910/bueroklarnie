@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   X,
   FolderOpen,
+  Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -35,6 +36,18 @@ const categories = [
   { value: 'Sonstiges', label: 'Sonstiges' },
 ];
 
+async function logFileAccess(
+  userId: string,
+  filePath: string,
+  action: 'upload' | 'download' | 'delete' | 'view'
+) {
+  try {
+    await supabase.from('file_access_log').insert({ user_id: userId, file_path: filePath, action });
+  } catch (err) {
+    console.error('Audit-Log Fehler:', err);
+  }
+}
+
 export function Upload() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
@@ -47,6 +60,20 @@ export function Upload() {
   );
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [dragOver, setDragOver] = useState(false);
+  const [isNative, setIsNative] = useState(false);
+
+  // Erkennt ob die App nativ (Android/iOS) läuft
+  useEffect(() => {
+    const checkPlatform = async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        setIsNative(Capacitor.isNativePlatform());
+      } catch {
+        setIsNative(false);
+      }
+    };
+    checkPlatform();
+  }, []);
 
   useEffect(() => {
     if (user) loadRequests();
@@ -63,9 +90,8 @@ export function Upload() {
     setLoadingRequests(false);
   };
 
-  const addFiles = (incoming: FileList | null) => {
-    if (!incoming) return;
-    const newFiles: FileWithProgress[] = Array.from(incoming).map((file) => ({
+  const addFilesToList = (incoming: File[]) => {
+    const newFiles: FileWithProgress[] = incoming.map((file) => ({
       file,
       progress: 0,
       status: 'pending',
@@ -75,15 +101,57 @@ export function Upload() {
     setFiles((prev) => [...prev, ...newFiles]);
   };
 
+  // ⭐ WEB: normaler File-Input
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    addFiles(e.target.files);
+    if (e.target.files) addFilesToList(Array.from(e.target.files));
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  // ⭐ WEB: Drag & Drop
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    addFiles(e.dataTransfer.files);
+    if (e.dataTransfer.files) addFilesToList(Array.from(e.dataTransfer.files));
+  };
+
+  // ⭐ MOBILE: nativer FilePicker (Android & iOS)
+  const handleNativePicker = async () => {
+    try {
+      const { FilePicker } = await import('@capawesome/capacitor-file-picker');
+      const result = await FilePicker.pickFiles({
+        types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+        multiple: true,
+        readData: true,
+      });
+
+      if (!result.files?.length) return;
+
+      const converted: File[] = result.files.map((f: any) => {
+        // Capacitor gibt base64-Daten zurück → in Blob/File umwandeln
+        const byteChars = atob(f.data);
+        const byteArr = new Uint8Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) {
+          byteArr[i] = byteChars.charCodeAt(i);
+        }
+        const blob = new Blob([byteArr], { type: f.mimeType });
+        return new File([blob], f.name, { type: f.mimeType });
+      });
+
+      addFilesToList(converted);
+    } catch (error) {
+      console.error('FilePicker Fehler:', error);
+      // Fallback auf Web-Input falls Picker nicht verfügbar
+      fileInputRef.current?.click();
+    }
+  };
+
+  // Klick auf Drop-Zone: native oder Web
+  const handleZoneClick = () => {
+    if (isNative) {
+      handleNativePicker();
+    } else {
+      fileInputRef.current?.click();
+    }
   };
 
   const updateFile = (index: number, updates: Partial<FileWithProgress>) => {
@@ -127,6 +195,7 @@ export function Upload() {
 
         if (dbError) throw dbError;
 
+        await logFileAccess(user!.id, fileName, 'upload');
         updateFile(i, { status: 'success', progress: 100 });
       } catch (error) {
         console.error('Upload error:', error);
@@ -147,6 +216,7 @@ export function Upload() {
   return (
     <div className="min-h-screen bg-anthracite-50">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
         {/* Header */}
         <div className="mb-8">
           <Link
@@ -160,6 +230,12 @@ export function Upload() {
           <p className="text-anthracite-600 mt-2">
             Laden Sie Ihre Rechnungen, Quittungen und anderen Belege hoch.
           </p>
+          {/* Kleiner Badge wenn Mobile */}
+          {isNative && (
+            <span className="inline-flex items-center gap-1 mt-2 px-2 py-1 bg-petrol-50 text-petrol-700 text-xs rounded-full border border-petrol-200">
+              <Smartphone className="w-3 h-3" /> App-Modus aktiv
+            </span>
+          )}
         </div>
 
         {/* Auftrag Dropdown */}
@@ -201,26 +277,32 @@ export function Upload() {
           )}
         </div>
 
-        {/* Drop Zone */}
+        {/* Drop Zone — Web: Drag&Drop + Klick | Mobile: nativer Picker */}
         <div className="bg-white rounded-xl border border-anthracite-200 overflow-hidden mb-6">
           <div
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
+            onClick={handleZoneClick}
+            onDragOver={!isNative ? (e) => { e.preventDefault(); setDragOver(true); } : undefined}
+            onDragLeave={!isNative ? () => setDragOver(false) : undefined}
+            onDrop={!isNative ? handleDrop : undefined}
             className={`p-12 border-2 border-dashed rounded-xl m-4 cursor-pointer transition-colors text-center ${
               dragOver
                 ? 'border-petrol-500 bg-petrol-50'
                 : 'border-anthracite-300 hover:border-petrol-400 hover:bg-petrol-50/50'
             }`}
           >
-            <UploadIcon className="w-12 h-12 text-anthracite-400 mx-auto mb-4" />
+            {isNative ? (
+              <Smartphone className="w-12 h-12 text-petrol-500 mx-auto mb-4" />
+            ) : (
+              <UploadIcon className="w-12 h-12 text-anthracite-400 mx-auto mb-4" />
+            )}
             <p className="text-lg font-medium text-dark-blue-900 mb-2">
-              Klicken oder Dateien hierher ziehen
+              {isNative ? 'Dateien aus Galerie oder Ordner wählen' : 'Klicken oder Dateien hierher ziehen'}
             </p>
             <p className="text-sm text-anthracite-500">
-              PDF, JPG, PNG, Word, Excel – max. 50 MB pro Datei
+              PDF, JPG, PNG{!isNative && ', Word, Excel'} – max. 50 MB pro Datei
             </p>
+
+            {/* Web-only: versteckter File-Input bleibt immer verfügbar als Fallback */}
             <input
               ref={fileInputRef}
               type="file"
@@ -241,7 +323,7 @@ export function Upload() {
               </h2>
               {hasPendingFiles && (
                 <span className="text-xs text-anthracite-500">
-                  Kategorie & Beschreibung vor dem Upload anpassen
+                  Kategorie &amp; Beschreibung vor dem Upload anpassen
                 </span>
               )}
             </div>
@@ -354,7 +436,7 @@ export function Upload() {
           </button>
         </div>
 
-        {/* Erfolg */}
+        {/* Erfolgsmeldung */}
         {hasSuccessFiles && !hasPendingFiles && (
           <div className="mt-6 bg-green-50 border border-green-200 rounded-xl p-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-3" />
@@ -390,16 +472,17 @@ export function Upload() {
           </div>
         )}
 
-        {/* Info */}
+        {/* Info Box */}
         <div className="mt-8 bg-dark-blue-50 rounded-xl p-6 border border-dark-blue-100">
           <h3 className="font-semibold text-dark-blue-900 mb-2">Hinweis zum Upload</h3>
           <ul className="text-sm text-anthracite-600 space-y-1.5">
-            <li>• Unterstützte Formate: PDF, JPG, PNG, Word, Excel, TXT</li>
+            <li>• Unterstützte Formate: PDF, JPG, PNG{!isNative && ', Word, Excel, TXT'}</li>
             <li>• Maximale Dateigröße: 50 MB pro Datei</li>
             <li>• Ihre Dokumente werden DSGVO-konform gespeichert</li>
             <li>• Bitte laden Sie nur Ihre eigenen Belege hoch</li>
           </ul>
         </div>
+
       </div>
     </div>
   );

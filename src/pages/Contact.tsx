@@ -1,163 +1,200 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Mail,
-  Phone,
-  MapPin,
-  Send,
-  Loader2,
-  CheckCircle,
-  AlertCircle,
-} from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle, MessageSquare } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export function Contact() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
+  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setLoading(true);
-
-    const { error: dbError } = await supabase
-      .from('contact_messages')
-      .insert({ name, email, subject, message });
-
-    if (dbError) {
-      setError('Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut.');
+    setError(null);
+    try {
+      const { error } = await supabase.from('contact_messages').insert({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        subject: formData.subject.trim(),
+        message: formData.message.trim(),
+        status: 'neu',
+      });
+      if (error) throw error;
+      setSent(true);
+    } catch {
+      setError('Beim Senden ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut oder schreiben Sie uns direkt per E-Mail.');
+    } finally {
       setLoading(false);
-      return;
     }
-
-    setSuccess(true);
-    setLoading(false);
-    setName('');
-    setEmail('');
-    setSubject('');
-    setMessage('');
   };
 
-  if (success) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="bg-white rounded-xl border border-anthracite-200 p-12 text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckCircle className="w-8 h-8 text-green-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-dark-blue-900 mb-2">Nachricht gesendet!</h1>
-          <p className="text-anthracite-600 mb-6">
-            Vielen Dank für Ihre Nachricht. Wir werden uns so schnell wie möglich bei Ihnen melden.
-          </p>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-petrol-600 text-white rounded-lg font-medium hover:bg-petrol-700 transition-colors"
-          >
-            Zur Startseite
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-dark-blue-900 mb-4">Kontakt</h1>
-        <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">
-          Haben Sie Fragen zu unseren Services? Kontaktieren Sie uns – wir helfen Ihnen gerne weiter.
-        </p>
-      </div>
+    <div className="min-h-screen bg-anthracite-50 py-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-12">
+          <h1 className="text-4xl font-bold text-dark-blue-900 mb-4">Kontakt</h1>
+          <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">
+            Haben Sie Fragen? Wir antworten in der Regel innerhalb von 24 Stunden.
+          </p>
+        </div>
 
-      <div className="grid lg:grid-cols-3 gap-8">
-          {/* Contact Info */}
+        <div className="grid lg:grid-cols-2 gap-10">
+          {/* Kontaktinfos */}
           <div className="space-y-6">
-            <div className="bg-white rounded-xl border border-anthracite-200 p-6">
-              <div className="w-12 h-12 bg-petrol-100 rounded-lg flex items-center justify-center mb-4">
-                <Mail className="w-6 h-6 text-petrol-600" />
+            <div className="bg-white rounded-2xl p-6 border border-anthracite-100 shadow-sm">
+              <h2 className="text-xl font-semibold text-dark-blue-900 mb-6">So erreichen Sie uns</h2>
+              <div className="space-y-5">
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 bg-petrol-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-5 h-5 text-petrol-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-dark-blue-900">E-Mail</p>
+                    <a href="mailto:bueroklarnie@gmail.com" className="text-petrol-600 hover:text-petrol-700 transition-colors">
+                      bueroklarnie@gmail.com
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 bg-petrol-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <Phone className="w-5 h-5 text-petrol-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-dark-blue-900">Telefon</p>
+                    <a href="tel:+491794394886" className="text-petrol-600 hover:text-petrol-700 transition-colors">
+                      01794 / 394886
+                    </a>
+                    <p className="text-sm text-anthracite-500 mt-0.5">Mo–Fr: 9:00 – 17:00 Uhr</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <MessageSquare className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-dark-blue-900">WhatsApp</p>
+                    <a
+                      href="https://wa.me/491744731413"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-green-600 hover:text-green-700 transition-colors"
+                    >
+                      01744 731413
+                    </a>
+                    <p className="text-sm text-anthracite-500 mt-0.5">Auch abends erreichbar</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 bg-petrol-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <MapPin className="w-5 h-5 text-petrol-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-dark-blue-900">Adresse</p>
+                    <p className="text-anthracite-600">
+                      Florian Bock – BüroKlarNie<br />
+                      Annenstraße 37<br />
+                      06406 Bernburg (Saale)
+                    </p>
+                  </div>
+                </div>
               </div>
-              <h3 className="font-semibold text-dark-blue-900 mb-2">E-Mail</h3>
-              <a href="mailto:kontakt@bueroklarnie.de" className="text-petrol-600 hover:text-petrol-700 transition-colors">
-                kontakt@bueroklarnie.de
-              </a>
             </div>
-            <div className="bg-white rounded-xl border border-anthracite-200 p-6">
-              <div className="w-12 h-12 bg-petrol-100 rounded-lg flex items-center justify-center mb-4">
-                <Phone className="w-6 h-6 text-petrol-600" />
+
+            {/* WhatsApp CTA */}
+            <a
+              href="https://wa.me/491744731413"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 bg-green-500 hover:bg-green-600 text-white rounded-2xl p-5 transition-colors shadow-sm"
+            >
+              <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                <MessageSquare className="w-5 h-5" />
               </div>
-              <h3 className="font-semibold text-dark-blue-900 mb-2">Telefon</h3>
-              <a href="tel:+493012345678" className="text-petrol-600 hover:text-petrol-700 transition-colors">
-                +49 30 12345678
-              </a>
-              <p className="text-sm text-anthracite-500 mt-1">Mo–Fr: 9:00 – 17:00 Uhr</p>
-            </div>
-            <div className="bg-white rounded-xl border border-anthracite-200 p-6">
-              <div className="w-12 h-12 bg-petrol-100 rounded-lg flex items-center justify-center mb-4">
-                <MapPin className="w-6 h-6 text-petrol-600" />
+              <div>
+                <p className="font-semibold">Direkt per WhatsApp schreiben</p>
+                <p className="text-sm text-green-100">Schnelle Antwort, unkompliziert</p>
               </div>
-              <h3 className="font-semibold text-dark-blue-900 mb-2">Adresse</h3>
-              <p className="text-anthracite-600">BüroKlarNie<br />Musterstraße 123<br />10115 Berlin</p>
-            </div>
+            </a>
           </div>
 
-          {/* Contact Form */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl border border-anthracite-200 p-6">
-              <h2 className="text-xl font-semibold text-dark-blue-900 mb-6">Nachricht senden</h2>
-              <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Kontaktformular */}
+          <div className="bg-white rounded-2xl p-8 border border-anthracite-100 shadow-sm">
+            {sent ? (
+              <div className="text-center py-8">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="w-8 h-8 text-green-600" />
+                </div>
+                <h3 className="text-xl font-semibold text-dark-blue-900 mb-2">Nachricht gesendet!</h3>
+                <p className="text-anthracite-600">
+                  Vielen Dank – wir melden uns in der Regel innerhalb von 24 Stunden bei Ihnen.
+                </p>
+              </div>
+            ) : (
+              <>
+                <h2 className="text-xl font-semibold text-dark-blue-900 mb-6">Nachricht senden</h2>
                 {error && (
-                  <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-                    <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                    <p className="text-sm">{error}</p>
+                  <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                    {error}
                   </div>
                 )}
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-dark-blue-900 mb-2">Name *</label>
-                    <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)}
-                      className="w-full px-4 py-3 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 focus:border-transparent" required />
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-dark-blue-900 mb-1">Name *</label>
+                      <input
+                        type="text" required
+                        value={formData.name}
+                        onChange={e => setFormData(p => ({ ...p, name: e.target.value }))}
+                        placeholder="Ihr Name"
+                        className="w-full px-4 py-2.5 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 text-dark-blue-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-dark-blue-900 mb-1">E-Mail *</label>
+                      <input
+                        type="email" required
+                        value={formData.email}
+                        onChange={e => setFormData(p => ({ ...p, email: e.target.value }))}
+                        placeholder="ihre@email.de"
+                        className="w-full px-4 py-2.5 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 text-dark-blue-900"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-dark-blue-900 mb-2">E-Mail *</label>
-                    <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-4 py-3 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 focus:border-transparent" required />
+                    <label className="block text-sm font-medium text-dark-blue-900 mb-1">Betreff</label>
+                    <input
+                      type="text"
+                      value={formData.subject}
+                      onChange={e => setFormData(p => ({ ...p, subject: e.target.value }))}
+                      placeholder="Worum geht es?"
+                      className="w-full px-4 py-2.5 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 text-dark-blue-900"
+                    />
                   </div>
-                </div>
-                <div>
-                  <label htmlFor="subject" className="block text-sm font-medium text-dark-blue-900 mb-2">Betreff *</label>
-                  <input id="subject" type="text" value={subject} onChange={(e) => setSubject(e.target.value)}
-                    className="w-full px-4 py-3 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 focus:border-transparent" required />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-dark-blue-900 mb-2">Nachricht *</label>
-                  <textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} rows={6}
-                    className="w-full px-4 py-3 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 focus:border-transparent resize-none" required />
-                </div>
-                <div className="flex justify-end">
-                  <button type="submit" disabled={loading}
-                    className="inline-flex items-center gap-2 px-6 py-3 bg-petrol-600 text-white rounded-lg font-medium hover:bg-petrol-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                    {loading ? (
-                      <><Loader2 className="w-5 h-5 animate-spin" />Wird gesendet...</>
-                    ) : (
-                      <><Send className="w-5 h-5" />Nachricht senden</>
-                    )}
+                  <div>
+                    <label className="block text-sm font-medium text-dark-blue-900 mb-1">Nachricht *</label>
+                    <textarea
+                      required rows={5}
+                      value={formData.message}
+                      onChange={e => setFormData(p => ({ ...p, message: e.target.value }))}
+                      placeholder="Ihre Nachricht..."
+                      className="w-full px-4 py-2.5 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 text-dark-blue-900 resize-none"
+                    />
+                  </div>
+                  <button
+                    type="submit" disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 py-3 px-6 bg-petrol-600 hover:bg-petrol-700 text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loading ? 'Wird gesendet...' : <><Send className="w-4 h-4" /> Nachricht senden</>}
                   </button>
-                </div>
-              </form>
-            </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
-
-      <div className="mt-8 bg-dark-blue-50 rounded-xl p-6 border border-dark-blue-100">
-        <p className="text-sm text-anthracite-600 text-center">
-          <strong>Hinweis:</strong> BüroKlarNie bietet keine steuerliche oder rechtliche Beratung.
-          Bei Fragen zu Ihrem konkreten Steuerfall wenden Sie sich bitte an einen qualifizierten Steuerberater.
-        </p>
       </div>
     </div>
   );
