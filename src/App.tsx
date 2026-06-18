@@ -4,7 +4,6 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
 import { Header } from './components/Header';
-import { Footer } from './components/Footer';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { ToastProvider } from './components/ui/Toast';
 import { Loader2 } from 'lucide-react';
@@ -75,7 +74,6 @@ export default function App() {
               </Routes>
             </Suspense>
           </main>
-          <Footer />
         </div>
       </Router>
     </AuthProvider>
