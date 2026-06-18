@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -35,6 +35,14 @@ export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [neuCount, setNeuCount] = useState(0);
   const { signOut, profile } = useAuth();
+  const location = useLocation();
+
+  // Aktiven Nav-Eintrag für Breadcrumb ermitteln
+  const currentNav = navigation.find(item =>
+    item.exact
+      ? location.pathname === item.href
+      : location.pathname.startsWith(item.href + '/') || location.pathname === item.href
+  ) ?? navigation[0];
 
   useEffect(() => {
     supabase
@@ -44,8 +52,14 @@ export function AdminLayout() {
       .then(({ count }) => setNeuCount(count ?? 0));
   }, []);
 
+  // Sidebar bei Routenwechsel schließen
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen bg-anthracite-50">
+      {/* Overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
@@ -55,11 +69,16 @@ export function AdminLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-64 bg-dark-blue-900 text-white z-50 flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed left-0 bottom-0 w-64 bg-dark-blue-900 text-white z-50 flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
+        style={{ top: 'env(safe-area-inset-top, 0px)' }}
       >
-        <div className="flex items-center justify-between h-16 px-5 border-b border-white/10 flex-shrink-0">
+        {/* Sidebar Header */}
+        <div
+          className="flex items-center justify-between px-5 border-b border-white/10 flex-shrink-0"
+          style={{ height: 'calc(64px + env(safe-area-inset-top, 0px))', paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        >
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-petrol-500 rounded-lg flex items-center justify-center">
               <FileCheck className="w-5 h-5 text-white" />
@@ -69,6 +88,7 @@ export function AdminLayout() {
           <button
             onClick={() => setSidebarOpen(false)}
             className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            aria-label="Menü schließen"
           >
             <X className="w-4 h-4" />
           </button>
@@ -84,7 +104,6 @@ export function AdminLayout() {
               key={item.name}
               to={item.href}
               end={item.exact}
-              onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
@@ -93,7 +112,7 @@ export function AdminLayout() {
                 }`
               }
             >
-              <item.icon className="w-4.5 h-4.5 flex-shrink-0" />
+              <item.icon className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1">{item.name}</span>
               {item.name === 'Kontakte' && neuCount > 0 && (
                 <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-petrol-400 text-white text-xs font-bold">
@@ -104,6 +123,7 @@ export function AdminLayout() {
           ))}
         </nav>
 
+        {/* User + Abmelden */}
         <div className="flex-shrink-0 p-3 border-t border-white/10">
           <div className="flex items-center gap-3 px-3 py-2.5 mb-1">
             <div className="w-8 h-8 rounded-full bg-petrol-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">
@@ -124,28 +144,41 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      {/* Main */}
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-sm border-b border-anthracite-200 h-16 flex items-center px-4 lg:px-8 gap-4">
+      {/* Main content */}
+      <div className="lg:pl-64 flex flex-col min-h-screen">
+        {/* Top Header */}
+        <header
+          className="sticky z-30 bg-white/90 backdrop-blur-sm border-b border-anthracite-200 flex items-center px-4 lg:px-8 gap-4"
+          style={{
+            top: 'env(safe-area-inset-top, 0px)',
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            height: 'calc(64px + env(safe-area-inset-top, 0px))',
+          }}
+        >
+          {/* Hamburger – nur mobile */}
           <button
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden p-2 rounded-lg hover:bg-anthracite-100 transition-colors"
+            className="lg:hidden p-2 rounded-lg hover:bg-anthracite-100 transition-colors flex-shrink-0"
+            aria-label="Menü öffnen"
           >
             <Menu className="w-5 h-5 text-anthracite-600" />
           </button>
-          <div className="flex items-center gap-1.5 text-sm">
-            <span className="text-anthracite-400">Admin</span>
-            <ChevronRight className="w-3.5 h-3.5 text-anthracite-300" />
-            <span className="font-semibold text-dark-blue-900">Dashboard</span>
+
+          {/* Dynamischer Breadcrumb */}
+          <div className="flex items-center gap-1.5 text-sm min-w-0">
+            <span className="text-anthracite-400 flex-shrink-0">Admin</span>
+            <ChevronRight className="w-3.5 h-3.5 text-anthracite-300 flex-shrink-0" />
+            <span className="font-semibold text-dark-blue-900 truncate">{currentNav.name}</span>
           </div>
-          <div className="ml-auto">
+
+          <div className="ml-auto flex-shrink-0">
             <span className="hidden sm:block text-xs text-anthracite-400 bg-anthracite-100 px-3 py-1.5 rounded-full">
               Backoffice
             </span>
           </div>
         </header>
 
-        <main className="p-4 lg:p-8 pb-6">
+        <main className="flex-1 p-4 lg:p-8 pb-6">
           <Outlet />
         </main>
       </div>
