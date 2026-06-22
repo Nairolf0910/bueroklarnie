@@ -181,7 +181,7 @@ export function Header() {
                   Anmelden
                 </Link>
                 <Link
-                  to="/register"
+                  to="/registrieren"
                   className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium hover:bg-petrol-700 transition-colors"
                 >
                   Registrieren
