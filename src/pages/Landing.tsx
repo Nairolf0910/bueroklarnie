@@ -34,7 +34,7 @@ import {
   Star,
   Heart,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { FaqEntry, ProcessStep, TrustItem, PricingPlan } from '../types/database';
@@ -51,6 +51,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   UserCheck,
   Send,
   TrendingUp,
+  MessageSquare,
 };
 
 const stats = [
@@ -124,6 +125,124 @@ const testimonials = [
     stars: 5,
   },
 ];
+
+// -------------------------------------------------------------------
+// Animierter Prozess-Flow (Scroll-triggered)
+// -------------------------------------------------------------------
+function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
+  const [visibleSteps, setVisibleSteps] = useState<Set<number>>(new Set());
+  const [lineProgress, setLineProgress] = useState(0);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const getIcon = (iconName: string) => {
+    const IconComponent = iconMap[iconName] || FileText;
+    return IconComponent;
+  };
+
+  useEffect(() => {
+    // Einzelne Schritte einblenden
+    const observers: IntersectionObserver[] = [];
+    stepRefs.current.forEach((ref, index) => {
+      if (!ref) return;
+      const obs = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setTimeout(() => {
+              setVisibleSteps((prev) => new Set([...prev, index]));
+            }, index * 150);
+          }
+        },
+        { threshold: 0.3 }
+      );
+      obs.observe(ref);
+      observers.push(obs);
+    });
+
+    // Verbindungslinie animieren
+    const lineObs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          let progress = 0;
+          const interval = setInterval(() => {
+            progress += 2;
+            setLineProgress(Math.min(progress, 100));
+            if (progress >= 100) clearInterval(interval);
+          }, 16);
+        }
+      },
+      { threshold: 0.2 }
+    );
+    if (sectionRef.current) lineObs.observe(sectionRef.current);
+
+    return () => {
+      observers.forEach((o) => o.disconnect());
+      lineObs.disconnect();
+    };
+  }, [steps]);
+
+  if (steps.length === 0) return null;
+
+  const colClass =
+    steps.length <= 3
+      ? `grid-cols-1 sm:grid-cols-${steps.length}`
+      : steps.length === 4
+      ? 'grid-cols-2 lg:grid-cols-4'
+      : 'grid-cols-2 lg:grid-cols-5';
+
+  return (
+    <div ref={sectionRef} className="relative">
+      {/* Desktop-Verbindungslinie */}
+      <div className="hidden lg:block absolute top-[3.25rem] left-[calc(100%/(2*var(--cols,5)))] right-[calc(100%/(2*var(--cols,5)))] h-0.5 bg-anthracite-200 overflow-hidden rounded-full"
+        style={{ '--cols': steps.length } as React.CSSProperties}>
+        <div
+          className="h-full bg-gradient-to-r from-petrol-400 to-petrol-600 transition-none rounded-full"
+          style={{ width: `${lineProgress}%`, transition: lineProgress > 0 ? 'width 0.016s linear' : 'none' }}
+        />
+      </div>
+
+      <div className={`grid ${colClass} gap-6 relative`}>
+        {steps.map((step, index) => {
+          const IconComponent = getIcon(step.icon);
+          const isVisible = visibleSteps.has(index);
+          return (
+            <div
+              key={step.id || index}
+              ref={(el) => { stepRefs.current[index] = el; }}
+              className={`relative transition-all duration-500 ease-out ${
+                isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+              }`}
+            >
+              {/* Mobile-Verbindungslinie (vertikal) */}
+              {index < steps.length - 1 && (
+                <div className="lg:hidden absolute left-[1.625rem] top-[4.5rem] w-0.5 h-[calc(100%+1.5rem)] bg-petrol-200" />
+              )}
+
+              <div className="group bg-white rounded-2xl p-6 border border-anthracite-100 hover:border-petrol-300 hover:shadow-lg transition-all duration-300 flex flex-col items-center text-center lg:items-center lg:text-center sm:flex-row sm:items-start sm:text-left lg:flex-col lg:items-center lg:text-center gap-4 sm:gap-5 lg:gap-0">
+                {/* Schrittnummer (Kreis) */}
+                <div className="relative flex-shrink-0">
+                  <div className={`w-[3.25rem] h-[3.25rem] rounded-full flex items-center justify-center font-bold text-lg shadow-md transition-all duration-300 z-10 relative ${
+                    isVisible
+                      ? 'bg-petrol-600 text-white shadow-petrol-500/30 scale-100'
+                      : 'bg-anthracite-200 text-anthracite-500 scale-90'
+                  }`}>
+                    {index + 1}
+                  </div>
+                </div>
+
+                <div className="lg:mt-5 flex-1 lg:flex-none">
+                  <IconComponent className="w-8 h-8 text-petrol-500 mb-3 mx-auto hidden lg:block group-hover:scale-110 transition-transform" />
+                  <h3 className="text-base font-semibold text-dark-blue-900 mb-1.5 leading-snug">{step.title}</h3>
+                  <p className="text-sm text-anthracite-500 leading-relaxed">{step.description}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function Landing() {
   const { user, profile, signOut } = useAuth();
@@ -350,29 +469,24 @@ export function Landing() {
         </div>
       </section>
 
-      {/* Process Steps */}
+      {/* Process Steps – Animierter Flow */}
       <section id="so-funktionierts" className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <span className="inline-block px-4 py-2 bg-petrol-100 text-petrol-700 rounded-full text-sm font-medium mb-4">So funktioniert's</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-dark-blue-900 mb-4">Einfacher als Sie denken</h2>
-            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Unser Prozess ist transparent und auf Sie zugeschnitten.</p>
+            <h2 className="text-3xl md:text-4xl font-bold text-dark-blue-900 mb-4">In 5 Schritten zu geordneten Belegen</h2>
+            <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">
+              Von der ersten Anfrage bis zum fertigen Export – transparent, persönlich, ohne Stress.
+            </p>
           </div>
-          <div className="grid md:grid-cols-4 gap-6 relative">
-            <div className="hidden md:block absolute top-16 left-[12.5%] right-[12.5%] h-0.5 bg-gradient-to-r from-petrol-200 via-petrol-400 to-petrol-200" />
-            {processSteps.map((step, index) => {
-              const IconComponent = getIcon(step.icon);
-              return (
-                <div key={step.id || index} className="relative">
-                  <div className="bg-anthracite-50 rounded-2xl p-6 text-center hover:bg-petrol-50 transition-colors border border-transparent hover:border-petrol-200 group">
-                    <div className="w-10 h-10 bg-petrol-600 text-white rounded-xl flex items-center justify-center mx-auto mb-4 text-lg font-bold shadow-lg shadow-petrol-500/25">{index + 1}</div>
-                    <IconComponent className="w-10 h-10 text-petrol-600 mx-auto mb-4 group-hover:scale-110 transition-transform" />
-                    <h3 className="text-lg font-semibold text-dark-blue-900 mb-2">{step.title}</h3>
-                    <p className="text-sm text-anthracite-600">{step.description}</p>
-                  </div>
-                </div>
-              );
-            })}
+          <ProcessFlow steps={processSteps} />
+          <div className="text-center mt-10">
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 px-7 py-3.5 bg-petrol-600 hover:bg-petrol-700 text-white rounded-xl font-semibold transition-all hover:scale-105 shadow-md shadow-petrol-500/20"
+            >
+              Jetzt Schritt 1 starten <ArrowRight className="w-5 h-5" />
+            </Link>
           </div>
         </div>
       </section>
