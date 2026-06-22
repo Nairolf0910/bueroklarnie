@@ -482,7 +482,7 @@ export function Landing() {
           <ProcessFlow steps={processSteps} />
           <div className="text-center mt-10">
             <Link
-              to="/register"
+              to="/registrieren"
               className="inline-flex items-center gap-2 px-7 py-3.5 bg-petrol-600 hover:bg-petrol-700 text-white rounded-xl font-semibold transition-all hover:scale-105 shadow-md shadow-petrol-500/20"
             >
               Jetzt Schritt 1 starten <ArrowRight className="w-5 h-5" />
