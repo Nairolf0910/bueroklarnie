@@ -288,7 +288,7 @@ export function Header() {
                     Anmelden
                   </Link>
                   <Link
-                    to="/register"
+                    to="/registrieren"
                     className="px-2 py-2.5 rounded-lg text-sm font-medium text-petrol-600"
                     onClick={() => setIsMenuOpen(false)}
                   >
