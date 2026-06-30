@@ -768,7 +768,7 @@ export function Landing() {
                   <div>
                     <p className="font-semibold text-dark-blue-900">WhatsApp</p>
                     <a href="https://wa.me/491744731413" target="_blank" rel="noopener noreferrer" className="text-green-600 hover:text-green-700 transition-colors">01744 731413</a>
-                    <p className="text-sm text-anthracite-500 mt-0.5">Auch abends erreichbar</p>
+                    <p className="text-sm text-anthracite-500 mt-0.5">Auch abends erreichbar bis 22 Uhr</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
