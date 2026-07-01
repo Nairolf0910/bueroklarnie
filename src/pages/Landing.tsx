@@ -690,7 +690,7 @@ export function Landing() {
                   </div>
                   <div className="relative mb-4">
                     <span className={`text-4xl font-bold ${plan.is_featured ? 'text-white' : 'text-dark-blue-900'}`}>{plan.price_text}</span>
-                    {plan.price_text !== 'Individuell' && <span className={`ml-1 text-sm ${plan.is_featured ? 'text-anthracite-400' : 'text-anthracite-500'}`}>netto</span>}
+                    {plan.price_text !== 'Individuell' && <span className={`ml-1 text-sm ${plan.is_featured ? 'text-anthracite-400' : 'text-anthracite-500'}`}</span>}
                   </div>
                   {plan.description && <p className={`text-sm mb-5 ${plan.is_featured ? 'text-anthracite-300' : 'text-anthracite-600'}`}>{plan.description}</p>}
                   <ul className="space-y-2.5 mb-6 flex-1 relative">
