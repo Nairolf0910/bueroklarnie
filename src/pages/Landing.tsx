@@ -673,7 +673,7 @@ export function Landing() {
             <p className="text-lg text-anthracite-600 max-w-2xl mx-auto">Einmalpreise ohne Abo – Sie zahlen nur für das, was Sie brauchen.</p>
           </div>
           {pricingPlans.length > 0 ? (
-            <div className="grid md:grid-cols-4 gap-6 max-w-6xl mx-auto">
+            <div className="grid gap-6 justify-center [grid-template-columns:repeat(auto-fit,minmax(280px,320px))] max-w-6xl mx-auto">
               {pricingPlans.map((plan, index) => (
                 <div key={plan.id || index} className={`rounded-2xl p-7 flex flex-col relative overflow-hidden ${
                   plan.is_featured ? 'bg-dark-blue-900 text-white transform scale-105 shadow-xl' : 'bg-white border border-anthracite-200 hover:border-petrol-300 transition-colors'
