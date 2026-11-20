@@ -98,7 +98,7 @@ export function Dashboard() {
                 <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0"><Sparkles className="w-6 h-6" /></div>
                 <div>
                   <h1 className="text-3xl font-bold mb-2">Willkommen, {firstName}!</h1>
-                  <p className="text-petrol-200 text-lg">Legen wir los — starte mit deinem ersten Auftrag und lade deine Belege hoch.</p>
+                  <p className="text-petrol-200 text-lg">Legen wir los — Starte mit deinem ersten Auftrag und lade deine Belege hoch.</p>
                 </div>
               </div>
             </div>
