@@ -28,3 +28,6 @@ Thumbs.db
 # Supabase
 *.sql
 supabase/
+!supabase/
+supabase/*
+!supabase/reset_rls_policies.sql

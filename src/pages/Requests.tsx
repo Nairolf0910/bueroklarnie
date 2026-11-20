@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   FileText, Search, Filter, ArrowRight, Plus, Clock,
-  CheckCircle, AlertCircle, Loader2, X,
+  CheckCircle, AlertCircle, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';

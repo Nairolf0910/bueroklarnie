@@ -17,14 +17,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
-interface Profile {
-  id: string;
-  full_name: string | null;
-  company_name: string | null;
-  phone: string | null;
-  email: string | null;
-}
-
 type AlertType = { type: 'success' | 'error'; message: string } | null;
 
 export function Profile() {
@@ -32,7 +24,6 @@ export function Profile() {
   const navigate = useNavigate();
 
   // Profile state
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [phone, setPhone] = useState('');
@@ -65,7 +56,6 @@ export function Profile() {
         .eq('id', user!.id)
         .maybeSingle();
       if (error) throw error;
-      setProfile(data);
       setFullName(data?.full_name || '');
       setCompanyName(data?.company_name || '');
       setPhone(data?.phone || '');

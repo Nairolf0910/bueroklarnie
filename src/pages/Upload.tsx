@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Upload as UploadIcon,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import type { PickedFile } from '@capawesome/capacitor-file-picker';
 
 interface FileWithProgress {
   file: File;
@@ -36,13 +37,47 @@ const categories = [
   { value: 'Sonstiges', label: 'Sonstiges' },
 ];
 
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+]);
+
+function createStorageFileName(userId: string, fileName: string): string {
+  const extension = fileName.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'dat';
+  const uniqueId = typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  return `${userId}/${uniqueId}.${extension}`;
+}
+
+function validateFile(file: File): string | null {
+  if (file.size > MAX_FILE_SIZE) {
+    return 'Die Datei ist größer als 50 MB.';
+  }
+  if (file.type && !ALLOWED_MIME_TYPES.has(file.type)) {
+    return 'Dieses Dateiformat wird nicht unterstützt.';
+  }
+  return null;
+}
+
 async function logFileAccess(
   userId: string,
   filePath: string,
   action: 'upload' | 'download' | 'delete' | 'view'
 ) {
   try {
-    await supabase.from('file_access_log').insert({ user_id: userId, file_path: filePath, action });
+    const { error } = await supabase
+      .from('file_access_log')
+      .insert({ user_id: userId, file_path: filePath, action });
+    if (error) throw error;
   } catch (err) {
     console.error('Audit-Log Fehler:', err);
   }
@@ -75,29 +110,36 @@ export function Upload() {
     checkPlatform();
   }, []);
 
-  useEffect(() => {
-    if (user) loadRequests();
-  }, [user]);
-
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
+    if (!user) return;
     const { data } = await supabase
       .from('service_requests')
       .select('id, title, status')
-      .eq('user_id', user!.id)
+      .eq('user_id', user.id)
       .neq('status', 'Abgeschlossen')
       .order('created_at', { ascending: false });
     setRequests(data || []);
     setLoadingRequests(false);
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      void loadRequests();
+    }
+  }, [loadRequests, user]);
 
   const addFilesToList = (incoming: File[]) => {
-    const newFiles: FileWithProgress[] = incoming.map((file) => ({
-      file,
-      progress: 0,
-      status: 'pending',
-      category: 'Sonstiges',
-      description: '',
-    }));
+    const newFiles: FileWithProgress[] = incoming.map((file) => {
+      const validationError = validateFile(file);
+      return {
+        file,
+        progress: 0,
+        status: validationError ? 'error' : 'pending',
+        error: validationError || undefined,
+        category: 'Sonstiges',
+        description: '',
+      };
+    });
     setFiles((prev) => [...prev, ...newFiles]);
   };
 
@@ -120,21 +162,34 @@ export function Upload() {
       const { FilePicker } = await import('@capawesome/capacitor-file-picker');
       const result = await FilePicker.pickFiles({
         types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
-        multiple: true,
+        limit: 0,
         readData: true,
       });
 
       if (!result.files?.length) return;
 
-      const converted: File[] = result.files.map((f: any) => {
-        // Capacitor gibt base64-Daten zurück → in Blob/File umwandeln
-        const byteChars = atob(f.data);
+      const converted: File[] = result.files.map((pickedFile: PickedFile) => {
+        if (pickedFile.blob) {
+          return new File([pickedFile.blob], pickedFile.name, {
+            type: pickedFile.mimeType || pickedFile.blob.type,
+            lastModified: pickedFile.modifiedAt,
+          });
+        }
+
+        if (!pickedFile.data) {
+          throw new Error(`Dateidaten für "${pickedFile.name}" fehlen.`);
+        }
+
+        const byteChars = atob(pickedFile.data);
         const byteArr = new Uint8Array(byteChars.length);
         for (let i = 0; i < byteChars.length; i++) {
           byteArr[i] = byteChars.charCodeAt(i);
         }
-        const blob = new Blob([byteArr], { type: f.mimeType });
-        return new File([blob], f.name, { type: f.mimeType });
+        const blob = new Blob([byteArr], { type: pickedFile.mimeType });
+        return new File([blob], pickedFile.name, {
+          type: pickedFile.mimeType,
+          lastModified: pickedFile.modifiedAt,
+        });
       });
 
       addFilesToList(converted);
@@ -173,8 +228,12 @@ export function Upload() {
       updateFile(i, { status: 'uploading', progress: 0 });
 
       try {
-        const fileExt = fileItem.file.name.split('.').pop();
-        const fileName = `${user!.id}/${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+        const validationError = validateFile(fileItem.file);
+        if (validationError) {
+          throw new Error(validationError);
+        }
+
+        const fileName = createStorageFileName(user!.id, fileItem.file.name);
 
         const { error: uploadError } = await supabase.storage
           .from('documents')
@@ -193,7 +252,10 @@ export function Upload() {
           request_id: selectedRequestId || null,
         });
 
-        if (dbError) throw dbError;
+        if (dbError) {
+          await supabase.storage.from('documents').remove([fileName]);
+          throw dbError;
+        }
 
         await logFileAccess(user!.id, fileName, 'upload');
         updateFile(i, { status: 'success', progress: 100 });

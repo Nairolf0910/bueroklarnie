@@ -14,6 +14,11 @@ interface RequestWithProfile extends ServiceRequest {
   files_count: number;
 }
 
+interface AdminRequestRow extends ServiceRequest {
+  profiles: { full_name: string; email: string } | null;
+  uploaded_files?: { count: number }[];
+}
+
 const statusConfig: Record<string, { color: string; bgColor: string; label: string }> = {
   Eingegangen: { color: 'text-blue-700', bgColor: 'bg-blue-100', label: 'Eingegangen' },
   'In Prüfung': { color: 'text-yellow-700', bgColor: 'bg-yellow-100', label: 'In Prüfung' },
@@ -59,7 +64,7 @@ export function AdminAuftraege() {
 
       if (error) throw error;
 
-      const mapped = (data || []).map((r: any) => ({
+      const mapped = (data || []).map((r: AdminRequestRow) => ({
         ...r,
         files_count: r.uploaded_files?.[0]?.count ?? 0,
       }));
