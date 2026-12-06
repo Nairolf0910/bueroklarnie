@@ -33,6 +33,17 @@ interface Stats {
   requestsThisWeek: number;
   openWithoutFiles: number;
   requestsWithQuestions: number;
+  unreviewedFiles: number;
+  issueFiles: number;
+}
+
+interface BackupRun {
+  id: string;
+  status: string;
+  backup_name: string;
+  file_count: number;
+  created_at: string;
+  error_message: string | null;
 }
 
 interface RecentRequest {
@@ -69,6 +80,14 @@ interface AdminNotification {
   request_id: string | null;
 }
 
+interface ExportRun {
+  id: string;
+  status: string;
+  file_name: string | null;
+  file_count: number;
+  started_at: string;
+}
+
 const statusConfig: Record<string, { color: string; bgColor: string; dotColor: string; icon: React.ReactNode; label: string }> = {
   Eingegangen:  { color: 'text-blue-700',   bgColor: 'bg-blue-50',   dotColor: 'bg-blue-500',   icon: <Clock className="w-4 h-4" />,                          label: 'Eingegangen' },
   'In Prüfung': { color: 'text-yellow-700', bgColor: 'bg-yellow-50', dotColor: 'bg-yellow-500', icon: <Loader2 className="w-4 h-4 animate-spin" />,            label: 'In Prüfung' },
@@ -83,9 +102,25 @@ export function AdminDashboard() {
   const [recentUploads, setRecentUploads] = useState<RecentUpload[]>([]);
   const [recentNotes, setRecentNotes] = useState<RecentNote[]>([]);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  const [exportRuns, setExportRuns] = useState<ExportRun[]>([]);
+  const [backupRuns, setBackupRuns] = useState<BackupRun[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    void loadData();
+
+    const channel = supabase.channel('admin-dashboard-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'uploaded_files' }, () => void loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'service_requests' }, () => void loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'export_runs' }, () => void loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'backup_runs' }, () => void loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'request_events' }, () => void loadData())
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, []);
 
   const loadData = async () => {
     try {
@@ -101,6 +136,8 @@ export function AdminDashboard() {
       }
 
       const { count: totalFiles } = await supabase.from('uploaded_files').select('*', { count: 'exact', head: true });
+      const { count: unreviewedFiles } = await supabase.from('uploaded_files').select('*', { count: 'exact', head: true }).in('document_status', ['offen', 'beanstandet']);
+      const { count: issueFiles } = await supabase.from('uploaded_files').select('*', { count: 'exact', head: true }).eq('document_status', 'beanstandet');
       const { count: totalNotes } = await supabase.from('notes').select('*', { count: 'exact', head: true });
 
       const oneWeekAgo = new Date();
@@ -122,6 +159,8 @@ export function AdminDashboard() {
         requestsByStatus, totalFiles: totalFiles || 0, totalNotes: totalNotes || 0,
         newClientsThisWeek: newClientsThisWeek || 0, requestsThisWeek: requestsThisWeek || 0,
         openWithoutFiles, requestsWithQuestions: requestsByStatus['Rückfrage'] || 0,
+        unreviewedFiles: unreviewedFiles || 0,
+        issueFiles: issueFiles || 0,
       });
 
       const { data: requestsData } = await supabase.from('service_requests').select('id, title, status, created_at, profiles ( full_name, email )').order('created_at', { ascending: false }).limit(5);
@@ -140,6 +179,18 @@ export function AdminDashboard() {
 
       const { data: notifData } = await supabase.from('request_events').select('id, event_type, event_label, created_at, request_id').order('created_at', { ascending: false }).limit(5);
       setAdminNotifications((notifData || []) as AdminNotification[]);
+      const { data: exportData } = await supabase
+        .from('export_runs')
+        .select('id,status,file_name,file_count,started_at')
+        .order('started_at', { ascending: false })
+        .limit(5);
+      setExportRuns((exportData || []) as ExportRun[]);
+      const { data: backupData } = await supabase
+        .from('backup_runs')
+        .select('id,status,backup_name,file_count,created_at,error_message')
+        .order('created_at', { ascending: false })
+        .limit(5);
+      setBackupRuns((backupData || []) as BackupRun[]);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
@@ -447,10 +498,65 @@ export function AdminDashboard() {
         </div>
       </div>
 
+      {exportRuns.length > 0 && (
+        <div className="bg-white rounded-2xl border border-anthracite-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-anthracite-100">
+            <h2 className="text-base font-semibold text-dark-blue-900">Letzte PDF-Exporte</h2>
+          </div>
+          <div className="divide-y divide-anthracite-100">
+            {exportRuns.map((run) => (
+              <div key={run.id} className="px-5 py-3 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-dark-blue-900 truncate">{run.file_name || 'Geordnete Belegakte'}</p>
+                  <p className="text-xs text-anthracite-500">{run.file_count} Dateien · {new Date(run.started_at).toLocaleString('de-DE')}</p>
+                </div>
+                <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                  run.status === 'fertig' ? 'bg-green-100 text-green-700'
+                    : run.status === 'fehler' ? 'bg-red-100 text-red-700'
+                    : run.status === 'abgebrochen' ? 'bg-orange-100 text-orange-700'
+                    : 'bg-blue-100 text-blue-700'
+                }`}>
+                  {run.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {backupRuns.length > 0 && (
+        <div className="bg-white rounded-2xl border border-anthracite-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-anthracite-100">
+            <h2 className="text-base font-semibold text-dark-blue-900">Letzte Büro-Backups</h2>
+          </div>
+          <div className="divide-y divide-anthracite-100">
+            {backupRuns.map((run) => (
+              <div key={run.id} className="px-5 py-3 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-dark-blue-900 truncate">{run.backup_name}</p>
+                  <p className="text-xs text-anthracite-500">{run.file_count} Dateien · {new Date(run.created_at).toLocaleString('de-DE')}</p>
+                  {run.error_message && <p className="text-xs text-red-600 mt-1">{run.error_message}</p>}
+                </div>
+                <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                  run.status === 'completed' ? 'bg-green-100 text-green-700'
+                    : run.status === 'failed' ? 'bg-red-100 text-red-700'
+                    : run.status === 'cancelled' ? 'bg-orange-100 text-orange-700'
+                    : 'bg-blue-100 text-blue-700'
+                }`}>
+                  {run.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Summary Footer Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         {[
           { label: 'Dateien gesamt', value: stats?.totalFiles || 0, icon: Upload, bg: 'bg-white', color: 'text-anthracite-500' },
+          { label: 'Offene Belege', value: stats?.unreviewedFiles || 0, icon: FileCheck, bg: 'bg-yellow-50', color: 'text-yellow-600' },
+          { label: 'Beanstandete Belege', value: stats?.issueFiles || 0, icon: AlertCircle, bg: 'bg-red-50', color: 'text-red-600' },
           { label: 'Notizen gesamt', value: stats?.totalNotes || 0, icon: MessageCircle, bg: 'bg-white', color: 'text-anthracite-500' },
           { label: 'Rückfragen', value: stats?.requestsByStatus?.['Rückfrage'] || 0, icon: AlertCircle, bg: 'bg-orange-50', color: 'text-orange-500' },
           { label: 'Wartend', value: stats?.requestsByStatus?.['Eingegangen'] || 0, icon: Clock, bg: 'bg-blue-50', color: 'text-blue-500' },

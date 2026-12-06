@@ -124,6 +124,7 @@ export function Requests() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-anthracite-400" />
               <input
+                aria-label="Auftrag suchen"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -131,13 +132,15 @@ export function Requests() {
                 className="w-full pl-9 pr-4 py-2.5 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500 text-sm"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-anthracite-400 hover:text-anthracite-600">
+                <button type="button" aria-label="Suche zurücksetzen" onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-anthracite-400 hover:text-anthracite-600">
                   <X className="w-4 h-4" />
                 </button>
               )}
             </div>
             <button
               onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              aria-controls="request-filter-options"
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 border rounded-lg text-sm font-medium transition-colors ${
                 showFilters || activeFilterCount > 0
                   ? 'bg-petrol-50 border-petrol-400 text-petrol-700'
@@ -150,7 +153,7 @@ export function Requests() {
           </div>
 
           {showFilters && (
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div id="request-filter-options" className="flex flex-wrap gap-2 pt-1">
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 border border-anthracite-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-petrol-500">
                 <option value="">Alle Status</option>
                 {ALL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}

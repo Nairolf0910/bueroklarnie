@@ -3,4 +3,17 @@ dist
 .git
 .env
 .env.*
-npm-debug.log*
+*.local
+*.log
+.vscode/
+.idea/
+dist-ssr/
+
+# Local data and files not needed for the website image
+db_backup/
+android/
+.bolt/
+supabase/
+coverage/
+.vite/
+*.tsbuildinfo

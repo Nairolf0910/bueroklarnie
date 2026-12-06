@@ -24,10 +24,16 @@ Thumbs.db
 
 .env
 .env.*
+!.env.example
 
 # Supabase
 *.sql
 supabase/
 !supabase/
 supabase/*
-!supabase/reset_rls_policies.sql
+!supabase/reset_rls_policies.sql
+
+# Keep schema migrations versioned; leave other SQL dumps ignored.
+!supabase/migrations/
+supabase/migrations/*
+!supabase/migrations/*.sql

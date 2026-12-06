@@ -194,6 +194,9 @@ export function Header() {
           <button
             className="md:hidden p-2 rounded-lg hover:bg-anthracite-50 transition-colors"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-label={isMenuOpen ? 'Menü schließen' : 'Menü öffnen'}
+            aria-expanded={isMenuOpen}
+            aria-controls="header-mobile-navigation"
           >
             {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -201,7 +204,7 @@ export function Header() {
 
         {/* Mobile Navigation */}
         {isMenuOpen && (
-          <div className="md:hidden py-4 border-t border-anthracite-100">
+          <div id="header-mobile-navigation" className="md:hidden py-4 border-t border-anthracite-100">
             <div className="flex flex-col gap-1">
               {user && (
                 <div className="flex items-center gap-3 px-2 py-3 mb-2 bg-anthracite-50 rounded-xl">

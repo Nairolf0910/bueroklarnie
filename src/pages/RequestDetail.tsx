@@ -311,8 +311,8 @@ export function RequestDetail() {
             {!editMode && (
               <div className="flex items-center gap-2 flex-shrink-0">
                 <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full ${statusConfig[request.status]?.bgColor} ${statusConfig[request.status]?.color}`}>{statusConfig[request.status]?.icon}<span className="font-medium">{statusConfig[request.status]?.label}</span></div>
-                {canEdit && <button onClick={() => setEditMode(true)} className="p-2 rounded-lg border border-anthracite-200 bg-white text-anthracite-600 hover:bg-petrol-50 hover:text-petrol-700"><Pencil className="w-4 h-4" /></button>}
-                <button onClick={handleDuplicate} disabled={duplicating} className="p-2 rounded-lg border border-anthracite-200 bg-white text-anthracite-600 hover:bg-dark-blue-50 disabled:opacity-50">{duplicating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}</button>
+                {canEdit && <button type="button" onClick={() => setEditMode(true)} aria-label="Auftrag bearbeiten" className="p-2 rounded-lg border border-anthracite-200 bg-white text-anthracite-600 hover:bg-petrol-50 hover:text-petrol-700"><Pencil className="w-4 h-4" /></button>}
+                <button type="button" onClick={handleDuplicate} disabled={duplicating} aria-label="Auftrag duplizieren" className="p-2 rounded-lg border border-anthracite-200 bg-white text-anthracite-600 hover:bg-dark-blue-50 disabled:opacity-50">{duplicating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}</button>
               </div>
             )}
           </div>
@@ -341,7 +341,7 @@ export function RequestDetail() {
               {uploadSuccessBanner && (
                 <div className="flex items-center justify-between gap-3 px-5 py-3 bg-green-50 border-b border-green-200">
                   <div className="flex items-center gap-2 text-green-700 min-w-0"><CheckCircle className="w-4 h-4 flex-shrink-0" /><p className="text-sm font-medium truncate">{uploadSuccessBanner}</p></div>
-                  <button onClick={() => setUploadSuccessBanner(null)} className="text-green-600 flex-shrink-0"><X className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setUploadSuccessBanner(null)} aria-label="Hinweis schließen" className="text-green-600 flex-shrink-0"><X className="w-4 h-4" /></button>
                 </div>
               )}
               {showUploadPanel && request.status !== 'Abgeschlossen' && (
@@ -362,7 +362,7 @@ export function RequestDetail() {
                               {item.status === 'success' && <CheckCircle className="w-4 h-4 text-green-600" />}
                               {item.status === 'error' && <AlertCircle className="w-4 h-4 text-red-500" />}
                               {item.status === 'uploading' && <Loader2 className="w-4 h-4 animate-spin text-petrol-600" />}
-                              {item.status === 'pending' && <button onClick={() => setPendingFiles((p) => p.filter((_, i) => i !== idx))}><X className="w-3.5 h-3.5" /></button>}
+                              {item.status === 'pending' && <button type="button" aria-label={`${item.file.name} entfernen`} onClick={() => setPendingFiles((p) => p.filter((_, i) => i !== idx))}><X className="w-3.5 h-3.5" /></button>}
                             </div>
                           </div>
                           {item.status === 'pending' && (
@@ -399,11 +399,11 @@ export function RequestDetail() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
-                        <button onClick={() => handlePreviewFile(file)} disabled={previewLoading === file.id} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Vorschau">
+                        <button type="button" onClick={() => handlePreviewFile(file)} disabled={previewLoading === file.id} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Vorschau" aria-label={`${file.file_name} ansehen`}>
                           {previewLoading === file.id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Eye className="w-5 h-5" />}
                         </button>
-                        <button onClick={() => handleDownloadFile(file)} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Herunterladen"><Download className="w-5 h-5" /></button>
-                        {request.status !== 'Abgeschlossen' && <button onClick={() => handleDeleteFile(file)} className="p-2 hover:bg-red-50 rounded-lg text-anthracite-400 hover:text-red-600" title="Löschen"><Trash2 className="w-5 h-5" /></button>}
+                        <button type="button" onClick={() => handleDownloadFile(file)} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Herunterladen" aria-label={`${file.file_name} herunterladen`}><Download className="w-5 h-5" /></button>
+                        {request.status !== 'Abgeschlossen' && <button type="button" onClick={() => handleDeleteFile(file)} className="p-2 hover:bg-red-50 rounded-lg text-anthracite-400 hover:text-red-600" title="Löschen" aria-label={`${file.file_name} löschen`}><Trash2 className="w-5 h-5" /></button>}
                       </div>
                     </div>
                   ))}
@@ -456,7 +456,7 @@ export function RequestDetail() {
                             </span>
                           )}
                         </div>
-                        <button type="submit" disabled={!newMessage.trim() || sendingMessage || newMessage.length > MAX_MSG_LENGTH} className="px-4 py-2 bg-petrol-600 text-white rounded-lg hover:bg-petrol-700 disabled:opacity-50 flex-shrink-0">{sendingMessage ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}</button>
+                        <button type="submit" disabled={!newMessage.trim() || sendingMessage || newMessage.length > MAX_MSG_LENGTH} aria-label="Nachricht senden" className="px-4 py-2 bg-petrol-600 text-white rounded-lg hover:bg-petrol-700 disabled:opacity-50 flex-shrink-0">{sendingMessage ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}</button>
                       </div>
                     </form>
                   )}

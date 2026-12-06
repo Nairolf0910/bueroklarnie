@@ -324,23 +324,23 @@ export function Landing() {
                   <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-anthracite-50 rounded-lg">
                     <span className="text-sm text-dark-blue-900">{profile?.full_name?.split(' ')[0] || 'Kunde'}</span>
                   </div>
-                  <button onClick={signOut} className="p-2 rounded-lg hover:bg-anthracite-100 text-anthracite-600 hover:text-dark-blue-900 transition-colors" title="Abmelden">
+                  <button onClick={signOut} className="p-2 rounded-lg hover:bg-anthracite-100 text-anthracite-600 hover:text-dark-blue-900 transition-colors" title="Abmelden" aria-label="Abmelden">
                     <LogOut className="w-5 h-5" />
                   </button>
                 </>
               ) : (
                 <>
                   <Link to="/login" className="hidden sm:block text-sm font-medium text-anthracite-600 hover:text-dark-blue-900 transition-colors">Anmelden</Link>
-                  <Link to="/register" className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium hover:bg-petrol-700 transition-colors shadow-sm">Registrieren</Link>
+                  <Link to="/registrieren" className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium hover:bg-petrol-700 transition-colors shadow-sm">Registrieren</Link>
                 </>
               )}
-              <button className="md:hidden p-2 rounded-lg hover:bg-anthracite-50 transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              <button className="md:hidden p-2 rounded-lg hover:bg-anthracite-50 transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Menü schließen' : 'Menü öffnen'} aria-expanded={mobileMenuOpen} aria-controls="landing-mobile-navigation">
                 {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
             </div>
           </div>
           {mobileMenuOpen && (
-            <div className="md:hidden py-4 border-t border-anthracite-100">
+            <div id="landing-mobile-navigation" className="md:hidden py-4 border-t border-anthracite-100">
               <div className="flex flex-col gap-4">
                 <a href="#leistungen" className="text-sm font-medium text-anthracite-600" onClick={() => setMobileMenuOpen(false)}>Leistungen</a>
                 <a href="#so-funktionierts" className="text-sm font-medium text-anthracite-600" onClick={() => setMobileMenuOpen(false)}>Ablauf</a>
@@ -355,7 +355,7 @@ export function Landing() {
                 ) : (
                   <>
                     <Link to="/login" className="text-sm font-medium text-anthracite-600" onClick={() => setMobileMenuOpen(false)}>Anmelden</Link>
-                    <Link to="/register" className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium text-center" onClick={() => setMobileMenuOpen(false)}>Registrieren</Link>
+                    <Link to="/registrieren" className="px-4 py-2 bg-petrol-600 text-white rounded-lg text-sm font-medium text-center" onClick={() => setMobileMenuOpen(false)}>Registrieren</Link>
                   </>
                 )}
               </div>
@@ -391,7 +391,7 @@ export function Landing() {
                 für Ihre EÜR oder die Übergabe an den Steuerberater.
               </p>
               <div className="flex flex-wrap gap-4 mb-8">
-                <Link to="/register" className="inline-flex items-center gap-2 px-8 py-4 bg-petrol-500 hover:bg-petrol-600 text-white rounded-xl text-lg font-semibold transition-all transform hover:scale-105 shadow-lg shadow-petrol-500/25">
+                <Link to="/registrieren" className="inline-flex items-center gap-2 px-8 py-4 bg-petrol-500 hover:bg-petrol-600 text-white rounded-xl text-lg font-semibold transition-all transform hover:scale-105 shadow-lg shadow-petrol-500/25">
                   Jetzt starten <ArrowRight className="w-5 h-5" />
                 </Link>
                 <a href="#leistungen" className="inline-flex items-center gap-2 px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-xl text-lg font-semibold transition-all border border-white/20">
@@ -703,7 +703,7 @@ export function Landing() {
                   </ul>
                   {plan.price_text === 'Individuell'
                     ? <Link to="/kontakt" className={`relative block w-full py-2.5 px-5 text-center rounded-xl font-semibold transition-colors text-sm border-2 border-petrol-600 text-petrol-600 hover:bg-petrol-50`}>Anfrage stellen</Link>
-                    : <Link to="/register" className={`relative block w-full py-2.5 px-5 text-center rounded-xl font-semibold transition-colors text-sm ${plan.is_featured ? 'bg-petrol-500 hover:bg-petrol-600 text-white' : 'border-2 border-petrol-600 text-petrol-600 hover:bg-petrol-50'}`}>Jetzt buchen</Link>
+                    : <Link to="/registrieren" className={`relative block w-full py-2.5 px-5 text-center rounded-xl font-semibold transition-colors text-sm ${plan.is_featured ? 'bg-petrol-500 hover:bg-petrol-600 text-white' : 'border-2 border-petrol-600 text-petrol-600 hover:bg-petrol-50'}`}>Jetzt buchen</Link>
                   }
                 </div>
               ))}
@@ -723,7 +723,12 @@ export function Landing() {
           <div className="space-y-4">
             {faqs.length > 0 ? faqs.map((faq, index) => (
               <div key={faq.id || index} className={`bg-white rounded-2xl overflow-hidden transition-all ${openFaq === index ? 'ring-2 ring-petrol-500' : ''}`}>
-                <button onClick={() => setOpenFaq(openFaq === index ? null : index)} className="w-full flex items-center justify-between p-6 text-left hover:bg-anthracite-50 transition-colors">
+                <button
+                  onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                  className="w-full flex items-center justify-between p-6 text-left hover:bg-anthracite-50 transition-colors"
+                  aria-expanded={openFaq === index}
+                  aria-controls={`landing-faq-answer-${faq.id || index}`}
+                >
                   <span className="font-semibold text-dark-blue-900 flex items-center gap-3">
                     <HelpCircle className={`w-5 h-5 flex-shrink-0 ${openFaq === index ? 'text-petrol-600' : 'text-anthracite-400'}`} />
                     {faq.question}
@@ -731,7 +736,7 @@ export function Landing() {
                   <span className={`text-xl font-light ${openFaq === index ? 'text-petrol-600 rotate-180' : 'text-anthracite-400'} transition-transform`}>↓</span>
                 </button>
                 {openFaq === index && (
-                  <div className="px-6 pb-6"><p className="text-anthracite-600 leading-relaxed pl-8">{faq.answer}</p></div>
+                  <div id={`landing-faq-answer-${faq.id || index}`} className="px-6 pb-6"><p className="text-anthracite-600 leading-relaxed pl-8">{faq.answer}</p></div>
                 )}
               </div>
             )) : <div className="text-center text-anthracite-500 py-8">Keine FAQs verfügbar</div>}
@@ -811,7 +816,7 @@ export function Landing() {
           <h2 className="text-3xl md:text-5xl font-bold mb-6">Bereit für mehr Ordnung<br />in Ihren Belegen?</h2>
           <p className="text-xl text-anthracite-300 mb-8 max-w-2xl mx-auto">Starten Sie jetzt und erleben Sie, wie einfach Beleg-Organisation sein kann.</p>
           <div className="flex flex-wrap justify-center gap-4">
-            <Link to="/register" className="inline-flex items-center gap-2 px-8 py-4 bg-petrol-500 hover:bg-petrol-600 text-white rounded-xl text-lg font-semibold transition-all transform hover:scale-105 shadow-lg">
+            <Link to="/registrieren" className="inline-flex items-center gap-2 px-8 py-4 bg-petrol-500 hover:bg-petrol-600 text-white rounded-xl text-lg font-semibold transition-all transform hover:scale-105 shadow-lg">
               Jetzt registrieren <ArrowRight className="w-5 h-5" />
             </Link>
             <Link to="/kontakt" className="inline-flex items-center gap-2 px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-xl text-lg font-semibold transition-all border border-white/20">Kontakt aufnehmen</Link>

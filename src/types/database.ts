@@ -55,7 +55,30 @@ export interface UploadedFile {
   verified_at?: string;
   verified_by?: string;
   tags?: string[];
+  invoice_number?: string;
+  document_date?: string;
+  gross_amount?: number;
+  net_amount?: number;
+  tax_amount?: number;
+  tax_rate?: number;
+  vendor_name?: string;
+  payment_date?: string;
+  payment_method?: string;
+  purpose?: string;
+  account_number?: string;
+  contra_account?: string;
+  business_share?: number;
+  vat_deductible?: boolean;
+  private_share?: number;
+  document_status: 'offen' | 'geprueft' | 'beanstandet' | 'uebernommen' | 'archiviert';
+  reviewed_by?: string;
+  review_notes?: string;
+  ocr_text?: string;
+  ocr_status?: 'offen' | 'laufend' | 'fertig' | 'fehler';
+  ocr_language?: string;
+  ocr_processed_at?: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface ActivityLog {

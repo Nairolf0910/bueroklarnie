@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SkeletonStats, SkeletonList } from '../components/ui';
 import { RequestStatusBadge } from '../components/ui/StatusBadge';
+import { TrainingGuide } from '../components/TrainingGuide';
 import type { ServiceRequest } from '../types/database';
 
 interface Stats {
@@ -15,6 +16,7 @@ interface Stats {
   completedRequests: number;
   pendingRequests: number;
   totalFiles: number;
+  rueckfrageRequests: number;
 }
 
 export function Dashboard() {
@@ -31,9 +33,10 @@ export function Dashboard() {
   const loadDashboardData = async () => {
     try {
       setError(null);
-      const [requestsResult, statsResult] = await Promise.all([
+      const [requestsResult, statsResult, rueckfrageResult] = await Promise.all([
         supabase.from('service_requests').select('*').eq('user_id', user!.id).order('created_at', { ascending: false }).limit(5),
         supabase.rpc('get_dashboard_stats', { p_user_id: user!.id }),
+        supabase.from('service_requests').select('id', { count: 'exact', head: true }).eq('user_id', user!.id).eq('status', 'Rückfrage'),
       ]);
 
       if (requestsResult.error) throw requestsResult.error;
@@ -45,6 +48,7 @@ export function Dashboard() {
           completedRequests: statsResult.data.completed_requests || 0,
           pendingRequests: statsResult.data.pending_requests || 0,
           totalFiles: statsResult.data.total_files || 0,
+          rueckfrageRequests: rueckfrageResult.count || 0,
         });
       }
     } catch (err) {
@@ -123,12 +127,29 @@ export function Dashboard() {
               <Link to="/request/new" className="bg-dark-blue-900 hover:bg-dark-blue-800 rounded-xl p-6 text-white flex items-center gap-6 transition-colors group"><div className="w-16 h-16 bg-white/10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform"><FileText className="w-8 h-8" /></div><div><h2 className="text-xl font-semibold mb-1">Neuen Auftrag erstellen</h2><p className="text-anthracite-300">Prüfung beantragen</p></div><ArrowRight className="w-6 h-6 ml-auto" /></Link>
             </div>
             {stats && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div className="bg-white rounded-xl p-5 border border-anthracite-100"><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-petrol-100 rounded-lg flex items-center justify-center"><FileText className="w-5 h-5 text-petrol-600" /></div><p className="text-sm text-anthracite-600">Aufträge</p></div><p className="text-3xl font-bold text-dark-blue-900">{stats.totalRequests}</p></div>
                 <div className="bg-white rounded-xl p-5 border border-anthracite-100"><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center"><CheckCircle className="w-5 h-5 text-green-600" /></div><p className="text-sm text-anthracite-600">Abgeschlossen</p></div><p className="text-3xl font-bold text-dark-blue-900">{stats.completedRequests}</p></div>
                 <div className="bg-white rounded-xl p-5 border border-anthracite-100"><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center"><Clock className="w-5 h-5 text-orange-600" /></div><p className="text-sm text-anthracite-600">In Bearbeitung</p></div><p className="text-3xl font-bold text-dark-blue-900">{stats.pendingRequests}</p></div>
                 <div className="bg-white rounded-xl p-5 border border-anthracite-100"><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-dark-blue-100 rounded-lg flex items-center justify-center"><Upload className="w-5 h-5 text-dark-blue-600" /></div><p className="text-sm text-anthracite-600">Dateien</p></div><p className="text-3xl font-bold text-dark-blue-900">{stats.totalFiles}</p></div>
               </div>
+            )}
+            {stats && stats.rueckfrageRequests > 0 && (
+              <Link
+                to="/requests?status=Rückfrage"
+                className="mb-8 flex items-center justify-between gap-4 rounded-xl border border-orange-200 bg-orange-50 p-4 text-orange-900 transition-colors hover:bg-orange-100"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100">
+                    <AlertCircle className="h-5 w-5 text-orange-600" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">{stats.rueckfrageRequests} offene Rückfrage{stats.rueckfrageRequests === 1 ? '' : 'n'}</p>
+                    <p className="text-sm text-orange-700">Bitte prüfen Sie die Nachricht und ergänzen Sie fehlende Unterlagen.</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-5 w-5 flex-shrink-0" />
+              </Link>
             )}
             <div className="bg-white rounded-xl border border-anthracite-100 overflow-hidden">
               <div className="p-6 border-b border-anthracite-100 flex justify-between items-center"><h2 className="text-xl font-semibold text-dark-blue-900">Letzte Aufträge</h2><Link to="/requests" className="text-sm font-medium text-petrol-600 hover:text-petrol-700 flex items-center gap-1">Alle anzeigen<ArrowRight className="w-4 h-4" /></Link></div>
@@ -151,6 +172,19 @@ export function Dashboard() {
           <div className="flex items-start gap-4">
             <div className="w-10 h-10 bg-dark-blue-100 rounded-lg flex items-center justify-center flex-shrink-0"><MessageCircle className="w-5 h-5 text-dark-blue-600" /></div>
             <div><h3 className="font-semibold text-dark-blue-900 mb-1">Haben Sie Fragen?</h3><p className="text-anthracite-600 text-sm mb-3">Kontaktieren Sie uns bei Fragen zu Ihren Aufträgen oder Belegen.</p><Link to="/kontakt" className="text-sm font-medium text-petrol-600 hover:text-petrol-700">Zum Kontaktformular →</Link></div>
+          </div>
+          <div className="mt-6">
+            <TrainingGuide
+              audience="client"
+              title="Kunden-Onboarding"
+              description="Die wichtigsten Schritte für Belegaufträge und die Zusammenarbeit mit BüroKlarNie."
+              steps={[
+                { id: 'profile', title: 'Profil vervollständigen', description: 'Prüfen Sie Firmen- und Kontaktdaten.', href: '/profil', action: 'Zum Profil' },
+                { id: 'request', title: 'Auftrag anlegen', description: 'Beschreiben Sie den Zeitraum und Ihr Anliegen.', href: '/request/new', action: 'Auftrag erstellen' },
+                { id: 'upload', title: 'Belege hochladen', description: 'Laden Sie Dokumente hoch und ordnen Sie sie einem Auftrag zu.', href: '/upload', action: 'Upload öffnen' },
+                { id: 'messages', title: 'Status und Rückfragen prüfen', description: 'Verfolgen Sie Bearbeitungsstand und Nachrichten.', href: '/requests', action: 'Aufträge ansehen' },
+              ]}
+            />
           </div>
         </div>
       </div>

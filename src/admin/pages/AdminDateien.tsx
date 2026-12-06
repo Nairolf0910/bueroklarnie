@@ -23,6 +23,8 @@ const categoryConfig: Record<string, { color: string; label: string }> = {
   Quittung: { color: 'bg-green-100 text-green-700', label: 'Quittung' },
   Bankauszug: { color: 'bg-purple-100 text-purple-700', label: 'Bankauszug' },
   Sonstiges: { color: 'bg-gray-100 text-gray-700', label: 'Sonstiges' },
+  Bewirtung: { color: 'bg-orange-100 text-orange-700', label: 'Bewirtung' },
+  Reisekosten: { color: 'bg-cyan-100 text-cyan-700', label: 'Reisekosten' },
 };
 
 // Hilfsfunktion: Audit-Log Eintrag schreiben
@@ -48,10 +50,11 @@ export function AdminDateien() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   useEffect(() => {
     loadFiles();
-  }, [categoryFilter]);
+  }, [categoryFilter, statusFilter]);
 
   const loadFiles = async () => {
     setLoading(true);
@@ -63,6 +66,9 @@ export function AdminDateien() {
 
       if (categoryFilter !== 'all') {
         query = query.eq('category', categoryFilter);
+      }
+      if (statusFilter !== 'all') {
+        query = query.eq('document_status', statusFilter);
       }
 
       const { data: fileData, error } = await query;
@@ -113,7 +119,10 @@ export function AdminDateien() {
       (file.file_name ?? '').toLowerCase().includes(s) ||
       (file.profileName ?? '').toLowerCase().includes(s) ||
       (file.profileEmail ?? '').toLowerCase().includes(s) ||
-      (file.description ?? '').toLowerCase().includes(s)
+      (file.description ?? '').toLowerCase().includes(s) ||
+      (file.invoice_number ?? '').toLowerCase().includes(s) ||
+      (file.vendor_name ?? '').toLowerCase().includes(s) ||
+      (file.account_number ?? '').toLowerCase().includes(s)
     );
   });
 
@@ -189,7 +198,21 @@ export function AdminDateien() {
             <option value="Rechnung">Rechnung</option>
             <option value="Quittung">Quittung</option>
             <option value="Bankauszug">Bankauszug</option>
+            <option value="Bewirtung">Bewirtung</option>
+            <option value="Reisekosten">Reisekosten</option>
             <option value="Sonstiges">Sonstiges</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-4 py-2 border border-anthracite-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-petrol-500"
+          >
+            <option value="all">Alle Prüfstatus</option>
+            <option value="offen">Offen</option>
+            <option value="geprueft">Geprüft</option>
+            <option value="beanstandet">Beanstandet</option>
+            <option value="uebernommen">Übernommen</option>
+            <option value="archiviert">Archiviert</option>
           </select>
         </div>
       </div>

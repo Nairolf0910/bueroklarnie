@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -40,6 +40,8 @@ const AdminNotizen       = lazy(() => import('./admin/pages/AdminNotizen').then(
 const AdminAufgaben      = lazy(() => import('./admin/pages/AdminAufgaben').then(m => ({ default: m.AdminAufgaben })));
 const AdminFAQ           = lazy(() => import('./admin/pages/AdminFAQ').then(m => ({ default: m.AdminFAQ })));
 const AdminContent       = lazy(() => import('./admin/pages/AdminContent').then(m => ({ default: m.AdminContent })));
+const AdminSchulung      = lazy(() => import('./admin/pages/AdminSchulung').then(m => ({ default: m.AdminSchulung })));
+const AdminTeam          = lazy(() => import('./admin/pages/AdminTeam').then(m => ({ default: m.AdminTeam })));
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center">
@@ -53,6 +55,38 @@ function AppLayout() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const showHeader = !ROUTES_WITHOUT_HEADER.includes(location.pathname) && !isAdminRoute;
+
+  useEffect(() => {
+    const pageMeta: Record<string, { title: string; description: string }> = {
+      '/': {
+        title: 'BüroKlarNie – Professionelle Beleg-Organisation für Selbstständige',
+        description: 'BüroKlarNie organisiert und prüft Rechnungen, Quittungen und Belege für Selbstständige vor EÜR oder Steuerberater-Übergabe.',
+      },
+      '/login': { title: 'Anmelden | BüroKlarNie', description: 'Melden Sie sich bei Ihrem BüroKlarNie-Konto an.' },
+      '/registrieren': { title: 'Registrieren | BüroKlarNie', description: 'Erstellen Sie Ihr BüroKlarNie-Konto und organisieren Sie Ihre Belege.' },
+      '/dashboard': { title: 'Dashboard | BüroKlarNie', description: 'Übersicht über Ihre Aufträge, Belege und Rückfragen.' },
+      '/requests': { title: 'Meine Aufträge | BüroKlarNie', description: 'Verwalten und verfolgen Sie Ihre Beleg- und Prüfungsaufträge.' },
+      '/upload': { title: 'Belege hochladen | BüroKlarNie', description: 'Laden Sie Rechnungen, Quittungen und Kontoauszüge sicher hoch.' },
+      '/faq': { title: 'Häufige Fragen | BüroKlarNie', description: 'Antworten zu Beleg-Organisation, Abläufen und Preisen.' },
+      '/kontakt': { title: 'Kontakt | BüroKlarNie', description: 'Kontaktieren Sie BüroKlarNie für Fragen zu Ihrem Auftrag.' },
+      '/impressum': { title: 'Impressum | BüroKlarNie', description: 'Rechtliche Anbieterinformationen zu BüroKlarNie.' },
+      '/datenschutz': { title: 'Datenschutz | BüroKlarNie', description: 'Datenschutzhinweise und Informationen zur Datenverarbeitung.' },
+    };
+
+    const meta = pageMeta[location.pathname] ?? {
+      title: 'BüroKlarNie',
+      description: 'Professionelle Beleg-Organisation für Selbstständige.',
+    };
+    document.title = meta.title;
+
+    let description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (!description) {
+      description = document.createElement('meta');
+      description.name = 'description';
+      document.head.appendChild(description);
+    }
+    description.content = meta.description;
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -96,6 +130,8 @@ function AppLayout() {
                 <Route path="aufgaben" element={<AdminAufgaben />} />
                 <Route path="faq" element={<AdminFAQ />} />
                 <Route path="inhalte" element={<AdminContent />} />
+                <Route path="schulung" element={<AdminSchulung />} />
+                <Route path="team" element={<AdminTeam />} />
                 <Route path="requests/:id" element={<AdminAuftragDetail />} />
               </Route>
             </Route>

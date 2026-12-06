@@ -48,6 +48,13 @@ alter table public.site_settings enable row level security;
 alter table public.tasks enable row level security;
 alter table public.trust_items enable row level security;
 alter table public.uploaded_files enable row level security;
+alter table public.export_runs enable row level security;
+alter table public.export_run_events enable row level security;
+alter table public.workspaces enable row level security;
+alter table public.workspace_members enable row level security;
+alter table public.workspace_customers enable row level security;
+alter table public.training_progress enable row level security;
+alter table public.backup_runs enable row level security;
 
 -- The backup already defines this SECURITY DEFINER function. Keep its known
 -- implementation, but ensure only authenticated admins can call it directly.
@@ -161,6 +168,46 @@ with check (public.is_admin());
 
 create policy uploaded_files_admin_all
 on public.uploaded_files for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy export_runs_admin_all
+on public.export_runs for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy export_run_events_admin_all
+on public.export_run_events for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy workspaces_admin_all
+on public.workspaces for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy workspace_members_admin_all
+on public.workspace_members for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy workspace_customers_admin_all
+on public.workspace_customers for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy training_progress_admin_all
+on public.training_progress for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy training_progress_own_all
+on public.training_progress for all to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
+
+create policy backup_runs_admin_all
+on public.backup_runs for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
@@ -476,6 +523,9 @@ with check (false);
 --       AND (storage.foldername(name))[1] = auth.uid()::text
 --   Customer UPDATE:
 --     USING and WITH CHECK: same customer-folder expression above.
+-- Manage the `admin-backups` bucket separately. Keep it private and configure
+-- authenticated admin-only SELECT, INSERT, UPDATE, and DELETE policies using:
+--   USING / WITH CHECK: bucket_id = 'admin-backups' AND public.is_admin()
 -- Remove the old Storage policies in that UI before creating these policies.
 
 -- API grants are deliberately narrower than the backup's blanket grants.
@@ -511,7 +561,14 @@ grant select, insert, update, delete on
   public.site_settings,
   public.tasks,
   public.trust_items,
-  public.uploaded_files
+  public.uploaded_files,
+  public.export_runs,
+  public.export_run_events,
+  public.workspaces,
+  public.workspace_members,
+  public.workspace_customers,
+  public.training_progress,
+  public.backup_runs
 to authenticated;
 
 grant select, update, delete on public.contact_messages to authenticated;

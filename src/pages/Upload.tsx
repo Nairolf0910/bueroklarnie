@@ -302,9 +302,10 @@ export function Upload() {
 
         {/* Auftrag Dropdown */}
         <div className="bg-white rounded-xl border border-anthracite-200 p-6 mb-6">
-          <label className="block text-sm font-semibold text-dark-blue-900 mb-3 flex items-center gap-2">
+          <label htmlFor="upload-request" className="block text-sm font-semibold text-dark-blue-900 mb-3 flex items-center gap-2">
             <FolderOpen className="w-4 h-4 text-petrol-600" />
-            Auftrag verknüpfen (optional)
+            Auftrag auswählen
+            <span className="ml-auto text-xs font-normal text-petrol-700">Empfohlen</span>
           </label>
           {loadingRequests ? (
             <div className="flex items-center gap-2 text-anthracite-500 text-sm">
@@ -313,11 +314,12 @@ export function Upload() {
             </div>
           ) : (
             <select
+              id="upload-request"
               value={selectedRequestId}
               onChange={(e) => setSelectedRequestId(e.target.value)}
               className="w-full px-4 py-3 border border-anthracite-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-petrol-500 bg-white text-dark-blue-900"
             >
-              <option value="">— Kein Auftrag (allgemeine Ablage) —</option>
+              <option value="">— Bitte Auftrag wählen —</option>
               {requests.map((req) => (
                 <option key={req.id} value={req.id}>
                   {req.title} ({req.status})
@@ -343,6 +345,15 @@ export function Upload() {
         <div className="bg-white rounded-xl border border-anthracite-200 overflow-hidden mb-6">
           <div
             onClick={handleZoneClick}
+            role="button"
+            tabIndex={0}
+            aria-label="Belegdateien auswählen"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                handleZoneClick();
+              }
+            }}
             onDragOver={!isNative ? (e) => { e.preventDefault(); setDragOver(true); } : undefined}
             onDragLeave={!isNative ? () => setDragOver(false) : undefined}
             onDrop={!isNative ? handleDrop : undefined}
@@ -404,6 +415,7 @@ export function Upload() {
                         <button
                           onClick={() => removeFile(index)}
                           disabled={uploading && fileItem.status === 'uploading'}
+                          aria-label={`${fileItem.file.name} entfernen`}
                           className="p-1 hover:bg-red-50 rounded-lg text-anthracite-400 hover:text-red-600 disabled:opacity-50 flex-shrink-0"
                         >
                           <X className="w-4 h-4" />

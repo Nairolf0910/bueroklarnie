@@ -14,6 +14,8 @@ import {
   Settings,
   Mail,
   ChevronRight,
+  GraduationCap,
+  UserCog,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -29,6 +31,8 @@ const navigation = [
   { name: 'Aufgaben',   href: '/admin/aufgaben',    icon: ClipboardList },
   { name: 'FAQ',        href: '/admin/faq',         icon: HelpCircle },
   { name: 'Inhalte',    href: '/admin/inhalte',     icon: Settings },
+  { name: 'Schulung',   href: '/admin/schulung',    icon: GraduationCap },
+  { name: 'Büro-Team', href: '/admin/team',        icon: UserCog },
 ];
 
 export function AdminLayout() {
