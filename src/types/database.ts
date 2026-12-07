@@ -70,7 +70,8 @@ export interface UploadedFile {
   business_share?: number;
   vat_deductible?: boolean;
   private_share?: number;
-  document_status: 'offen' | 'geprueft' | 'beanstandet' | 'uebernommen' | 'archiviert';
+  document_status: 'offen' | 'geprueft' | 'beanstandet' | 'uebernommen' | 'archiviert' | 'storniert';
+  original_sha256?: string | null;
   reviewed_by?: string;
   review_notes?: string;
   ocr_text?: string;
@@ -90,6 +91,17 @@ export interface ActivityLog {
   metadata?: Record<string, unknown>;
   ip_address?: string;
   user_agent?: string;
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actor_user_id: string;
+  subject_user_id: string;
+  action: 'upload_created' | 'category_changed' | 'document_status_changed' | 'export_started' | 'export_status_changed';
+  entity_type: 'uploaded_file' | 'export_run';
+  entity_id: string;
+  details: Record<string, unknown>;
   created_at: string;
 }
 

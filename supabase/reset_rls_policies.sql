@@ -1,3 +1,4 @@
+-- Run the schema migrations first, including the audit/immutable-documents migration.
 -- RLS policy reset for the schema in db_backup/backup_bueroklarnie.sql.
 -- Run in the Supabase SQL editor as postgres. This changes policies and grants,
 -- but does not delete application data or replace existing application triggers.
@@ -55,6 +56,20 @@ alter table public.workspace_members enable row level security;
 alter table public.workspace_customers enable row level security;
 alter table public.training_progress enable row level security;
 alter table public.backup_runs enable row level security;
+alter table public.audit_logs enable row level security;
+
+-- Also protect any additional public tables not listed above.
+do $$
+declare
+  table_name text;
+begin
+  for table_name in
+    select tablename from pg_tables where schemaname = 'public'
+  loop
+    execute format('alter table public.%I enable row level security', table_name);
+  end loop;
+end;
+$$;
 
 -- The backup already defines this SECURITY DEFINER function. Keep its known
 -- implementation, but ensure only authenticated admins can call it directly.
@@ -166,8 +181,12 @@ on public.trust_items for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
-create policy uploaded_files_admin_all
-on public.uploaded_files for all to authenticated
+create policy uploaded_files_admin_select
+on public.uploaded_files for select to authenticated
+using (public.is_admin());
+
+create policy uploaded_files_admin_update
+on public.uploaded_files for update to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
@@ -210,6 +229,10 @@ create policy backup_runs_admin_all
 on public.backup_runs for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
+
+create policy audit_logs_read_related
+on public.audit_logs for select to authenticated
+using (public.is_admin() or subject_user_id = auth.uid());
 
 -- Customers can access only their own profile and cannot promote themselves.
 create policy profiles_own_select
@@ -272,8 +295,8 @@ with check (
   and completed_at is null
 );
 
--- Customers can see their file metadata, create metadata for owned files and
--- delete their own files. A linked request must belong to the same user.
+-- Customers can see their file metadata and create metadata for owned files.
+-- A linked request must belong to the same user.
 create policy uploaded_files_own_select
 on public.uploaded_files for select to authenticated
 using (user_id = auth.uid());
@@ -296,9 +319,10 @@ with check (
   and verified_by is null
 );
 
-create policy uploaded_files_own_delete
-on public.uploaded_files for delete to authenticated
-using (user_id = auth.uid());
+create policy uploaded_files_own_status_update
+on public.uploaded_files for update to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
 
 -- Customers may see non-internal notes for their own requests.
 create policy notes_own_select
@@ -510,23 +534,16 @@ on public.posts for all to anon, authenticated
 using (false)
 with check (false);
 
--- Manage Storage policies separately in Supabase Dashboard > Storage >
--- Policies for the `documents` bucket. Keep the bucket private and configure:
---   Admin (authenticated, all operations):
---     USING:      bucket_id = 'documents' AND public.is_admin()
---     WITH CHECK: bucket_id = 'documents' AND public.is_admin()
---   Customer SELECT / DELETE:
---     USING: bucket_id = 'documents'
---       AND (storage.foldername(name))[1] = auth.uid()::text
---   Customer INSERT:
---     WITH CHECK: bucket_id = 'documents'
---       AND (storage.foldername(name))[1] = auth.uid()::text
---   Customer UPDATE:
---     USING and WITH CHECK: same customer-folder expression above.
--- Manage the `admin-backups` bucket separately. Keep it private and configure
--- authenticated admin-only SELECT, INSERT, UPDATE, and DELETE policies using:
---   USING / WITH CHECK: bucket_id = 'admin-backups' AND public.is_admin()
--- Remove the old Storage policies in that UI before creating these policies.
+-- In Supabase Dashboard > Storage, keep `documents` and `admin-backups`
+-- private. Remove all existing policies for these buckets before adding these.
+-- `documents`: authenticated SELECT and INSERT only, each with:
+--   bucket_id = 'documents' AND (
+--     public.is_admin()
+--     OR (storage.foldername(name))[1] = auth.uid()::text
+--   )
+-- `admin-backups`: authenticated SELECT and INSERT only, each with:
+--   bucket_id = 'admin-backups' AND public.is_admin()
+-- Do not create UPDATE or DELETE policies. App access uses short-lived signed URLs.
 
 -- API grants are deliberately narrower than the backup's blanket grants.
 grant usage on schema public to anon, authenticated;
@@ -561,7 +578,6 @@ grant select, insert, update, delete on
   public.site_settings,
   public.tasks,
   public.trust_items,
-  public.uploaded_files,
   public.export_runs,
   public.export_run_events,
   public.workspaces,
@@ -570,6 +586,11 @@ grant select, insert, update, delete on
   public.training_progress,
   public.backup_runs
 to authenticated;
+
+revoke delete on public.uploaded_files from anon, authenticated;
+grant select, insert, update on public.uploaded_files to authenticated;
+revoke all on public.audit_logs from anon, authenticated;
+grant select on public.audit_logs to authenticated;
 
 grant select, update, delete on public.contact_messages to authenticated;
 grant insert, update on public.contact_messages to authenticated;

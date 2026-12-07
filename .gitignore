@@ -1,39 +1,86 @@
-logs
+# Dependencies
+node_modules/
+
+# Build output and tooling caches
+dist/
+dist-ssr/
+coverage/
+.vite/
+.cache/
+.turbo/
+.parcel-cache/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Logs and temporary files
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+*.pid
+*.seed
 
-node_modules/
-dist/
-dist-ssr/
-*.local
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+service-account*.json
+*-service-account.json
+secrets/
+credentials/
 
+# Local databases, customer data and generated backups
+db_backup/
+backup/
+backups/
+local-backups/
+*.sql
+*.dump
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+*.bknbak
+
+# Local tooling configuration
+.bolt/
+/Bueroklarnie Admin App/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+.fleet/
+.history/
+
+# Operating system files
 .DS_Store
 Thumbs.db
+Desktop.ini
+
+# Visual Studio files
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-.env
-.env.*
-!.env.example
-
-# Supabase
-*.sql
+# Supabase project configuration and migrations are source files.
 supabase/
 !supabase/
 supabase/*
+!supabase/config.toml
 !supabase/reset_rls_policies.sql
-
-# Keep schema migrations versioned; leave other SQL dumps ignored.
 !supabase/migrations/
 supabase/migrations/*
 !supabase/migrations/*.sql

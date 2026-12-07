@@ -1,19 +1,58 @@
-node_modules
-dist
-.git
-.env
-.env.*
-*.local
-*.log
-.vscode/
-.idea/
+# Dependencies, generated output and caches
+**/node_modules
+dist/
 dist-ssr/
-
-# Local data and files not needed for the website image
-db_backup/
-android/
-.bolt/
-supabase/
 coverage/
 .vite/
+.cache/
+.turbo/
+.parcel-cache/
 *.tsbuildinfo
+**/*.log
+**/*.pid
+
+# Git, editor and local tooling data
+.git/
+.bolt/
+.vscode/
+.idea/
+.fleet/
+.history/
+
+# Local environment files and credentials
+.env*
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/service-account*.json
+**/*-service-account.json
+**/secrets/
+**/credentials/
+
+# Data, backups and project files not used by the website image
+db_backup/
+backup/
+backups/
+local-backups/
+*.sql
+*.dump
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+*.bknbak
+android/
+supabase/
+/Bueroklarnie Admin App/
+**/google-services.json
+**/GoogleService-Info.plist
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -5,7 +5,7 @@ import {
   Search,
   Loader2,
   Download,
-  Trash2,
+  Archive,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
@@ -31,7 +31,7 @@ const categoryConfig: Record<string, { color: string; label: string }> = {
 async function logFileAccess(
   userId: string,
   filePath: string,
-  action: 'upload' | 'download' | 'delete' | 'view'
+  action: 'upload' | 'download' | 'view'
 ) {
   try {
     await supabase.from('file_access_log').insert({
@@ -51,6 +51,7 @@ export function AdminDateien() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     loadFiles();
@@ -130,7 +131,7 @@ export function AdminDateien() {
     try {
       const { data, error } = await supabase.storage
         .from('documents')
-        .createSignedUrl(file.file_path, 3600);
+        .createSignedUrl(file.file_path, 900);
       if (error) throw error;
 
       // ✅ Audit-Log: Download protokollieren
@@ -142,18 +143,18 @@ export function AdminDateien() {
     }
   };
 
-  const handleDelete = async (file: FileWithDetails) => {
-    if (!confirm('Datei wirklich löschen?')) return;
+  const handleArchive = async (file: FileWithDetails) => {
+    if (!confirm(`„${file.file_name}“ archivieren? Das Original bleibt unverändert erhalten.`)) return;
     try {
-      await supabase.storage.from('documents').remove([file.file_path]);
-      await supabase.from('uploaded_files').delete().eq('id', file.id);
-
-      // ✅ Audit-Log: Löschen protokollieren
-      if (user) await logFileAccess(user.id, file.file_path, 'delete');
-
-      setFiles((prev) => prev.filter((f) => f.id !== file.id));
+      setActionError('');
+      const { error } = await supabase.from('uploaded_files')
+        .update({ document_status: 'archiviert' })
+        .eq('id', file.id);
+      if (error) throw error;
+      await loadFiles();
     } catch (error) {
-      console.error('Error deleting file:', error);
+      console.error('Error archiving file:', error);
+      setActionError(error instanceof Error ? error.message : 'Datei konnte nicht archiviert werden.');
     }
   };
 
@@ -213,9 +214,11 @@ export function AdminDateien() {
             <option value="beanstandet">Beanstandet</option>
             <option value="uebernommen">Übernommen</option>
             <option value="archiviert">Archiviert</option>
+            <option value="storniert">Storniert</option>
           </select>
         </div>
       </div>
+      {actionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</p>}
 
       {/* Category Stats */}
       <div className="flex flex-wrap gap-3">
@@ -272,6 +275,13 @@ export function AdminDateien() {
                           {file.description && (
                             <p className="text-sm text-anthracite-500 truncate">{file.description}</p>
                           )}
+                          {file.original_sha256 ? (
+                            <p className="truncate text-xs text-anthracite-400" title={file.original_sha256}>
+                              SHA-256: {file.original_sha256}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-orange-600">Kein SHA-256 (vor Aktivierung des Integritätsschutzes)</p>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -324,11 +334,13 @@ export function AdminDateien() {
                           <Download className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(file)}
-                          className="p-2 hover:bg-red-50 rounded-lg text-anthracite-400 hover:text-red-600"
-                          title="Löschen"
+                          onClick={() => handleArchive(file)}
+                          disabled={file.document_status === 'archiviert' || file.document_status === 'storniert'}
+                          className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600 disabled:opacity-40"
+                          title="Archivieren"
+                          aria-label={`${file.file_name} archivieren`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Archive className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

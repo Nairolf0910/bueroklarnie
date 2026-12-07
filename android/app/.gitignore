@@ -1,2 +1,15 @@
+# Generated Gradle and native build output
 /build/*
 !/build/.npmkeep
+/.gradle/
+/.externalNativeBuild/
+/.cxx/
+/captures/
+/release/
+
+# Packaged Android applications
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class

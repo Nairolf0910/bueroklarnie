@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { calculateFileSha256 } from '../lib/fileIntegrity';
 import type { PickedFile } from '@capawesome/capacitor-file-picker';
 
 interface FileWithProgress {
@@ -234,10 +235,11 @@ export function Upload() {
         }
 
         const fileName = createStorageFileName(user!.id, fileItem.file.name);
+        const originalSha256 = await calculateFileSha256(fileItem.file);
 
         const { error: uploadError } = await supabase.storage
           .from('documents')
-          .upload(fileName, fileItem.file);
+          .upload(fileName, fileItem.file, { upsert: false });
 
         if (uploadError) throw uploadError;
 
@@ -250,11 +252,11 @@ export function Upload() {
           category: fileItem.category,
           description: fileItem.description || null,
           request_id: selectedRequestId || null,
+          original_sha256: originalSha256,
         });
 
         if (dbError) {
-          await supabase.storage.from('documents').remove([fileName]);
-          throw dbError;
+          throw new Error(`Die Datei wurde gespeichert, aber ihr Datenbankeintrag ist fehlgeschlagen: ${dbError.message}. Bitte den Support kontaktieren.`);
         }
 
         await logFileAccess(user!.id, fileName, 'upload');
@@ -263,7 +265,7 @@ export function Upload() {
         console.error('Upload error:', error);
         updateFile(i, {
           status: 'error',
-          error: 'Upload fehlgeschlagen. Bitte erneut versuchen.',
+          error: error instanceof Error ? error.message : 'Upload fehlgeschlagen. Bitte erneut versuchen.',
         });
       }
     }

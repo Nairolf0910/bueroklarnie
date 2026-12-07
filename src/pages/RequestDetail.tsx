@@ -2,11 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Clock, CheckCircle, AlertCircle, Loader2, FileText,
-  MessageCircle, Send, Upload, Download, Trash2, X, PlusCircle,
+  MessageCircle, Send, Upload, Download, Archive, X, PlusCircle,
   History, Paperclip, Info, Pencil, Copy, Save, Eye,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { calculateFileSha256 } from '../lib/fileIntegrity';
 import { FilePreviewModal } from '../components/ui/FilePreviewModal';
 import { showToast } from '../components/ui/Toast';
 import type { ServiceRequest, UploadedFile } from '../types/database';
@@ -158,7 +159,7 @@ export function RequestDetail() {
   const handlePreviewFile = async (file: UploadedFile) => {
     setPreviewLoading(file.id);
     try {
-      const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 3600);
+      const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 900);
       if (error) throw error;
       setPreview({ fileName: file.file_name, fileType: file.file_type || '', signedUrl: data.signedUrl, file });
     } catch { showToast({ message: 'Vorschau konnte nicht geladen werden.', type: 'error' }); }
@@ -186,15 +187,16 @@ export function RequestDetail() {
       try {
         const ext = item.file.name.split('.').pop();
         const fileName = `${user!.id}/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-        const { error: storageErr } = await supabase.storage.from('documents').upload(fileName, item.file);
+        const originalSha256 = await calculateFileSha256(item.file);
+        const { error: storageErr } = await supabase.storage.from('documents').upload(fileName, item.file, { upsert: false });
         if (storageErr) throw storageErr;
-        const { data: inserted, error: dbErr } = await supabase.from('uploaded_files').insert({ user_id: user!.id, request_id: id, file_name: item.file.name, file_path: fileName, file_type: item.file.type, file_size: item.file.size, category: item.category }).select().single();
-        if (dbErr) throw dbErr;
+        const { data: inserted, error: dbErr } = await supabase.from('uploaded_files').insert({ user_id: user!.id, request_id: id, file_name: item.file.name, file_path: fileName, file_type: item.file.type, file_size: item.file.size, category: item.category, original_sha256: originalSha256 }).select().single();
+        if (dbErr) throw new Error(`Die Datei wurde gespeichert, aber ihr Datenbankeintrag ist fehlgeschlagen: ${dbErr.message}. Bitte den Support kontaktieren.`);
         updatePending(i, { status: 'success', progress: 100 });
         setFiles((prev) => [inserted, ...prev]);
         successCount++;
         await supabase.from('request_events').insert({ request_id: id, event_type: 'file_uploaded', event_label: `Datei hochgeladen: ${item.file.name}`, metadata: { file_name: item.file.name, category: item.category }, visible_to_user: true });
-      } catch (err) { console.error(err); updatePending(i, { status: 'error', error: 'Upload fehlgeschlagen' }); }
+      } catch (err) { console.error(err); updatePending(i, { status: 'error', error: err instanceof Error ? err.message : 'Upload fehlgeschlagen' }); }
     }
     setUploading(false);
     if (successCount > 0) {
@@ -223,28 +225,33 @@ export function RequestDetail() {
 
   const handleDownloadFile = async (file: UploadedFile) => {
     try {
-      const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 3600);
+      const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 900);
       if (error) throw error;
       window.open(data.signedUrl, '_blank');
     } catch (error) { console.error('Error downloading file:', error); }
   };
 
   // Toast-Confirm statt browser confirm()
-  const handleDeleteFile = (file: UploadedFile) => {
+  const handleArchiveFile = (file: UploadedFile) => {
     showToast({
-      message: `„${file.file_name}“ wirklich löschen?`,
+      message: `„${file.file_name}“ archivieren? Das Original bleibt unverändert erhalten.`,
       type: 'confirm',
-      confirmLabel: 'Löschen',
+      confirmLabel: 'Archivieren',
       cancelLabel: 'Abbrechen',
       onConfirm: async () => {
         try {
-          await supabase.storage.from('documents').remove([file.file_path]);
-          await supabase.from('uploaded_files').delete().eq('id', file.id);
-          setFiles((prev) => prev.filter((f) => f.id !== file.id));
-          showToast({ message: 'Datei gelöscht.', type: 'success' });
+          const { error } = await supabase.from('uploaded_files')
+            .update({ document_status: 'archiviert' })
+            .eq('id', file.id)
+            .eq('user_id', user!.id);
+          if (error) throw error;
+          setFiles((prev) => prev.map((item) => item.id === file.id
+            ? { ...item, document_status: 'archiviert' }
+            : item));
+          showToast({ message: 'Datei archiviert. Das Original wurde nicht verändert.', type: 'success' });
         } catch (error) {
-          console.error('Error deleting file:', error);
-          showToast({ message: 'Löschen fehlgeschlagen.', type: 'error' });
+          console.error('Error archiving file:', error);
+          showToast({ message: 'Archivieren fehlgeschlagen.', type: 'error' });
         }
       },
     });
@@ -395,7 +402,7 @@ export function RequestDetail() {
                         <div className="w-10 h-10 bg-anthracite-100 rounded-lg flex items-center justify-center flex-shrink-0"><FileText className="w-5 h-5 text-anthracite-600" /></div>
                         <div className="min-w-0 overflow-hidden">
                           <button onClick={() => handlePreviewFile(file)} className="font-medium text-dark-blue-900 truncate hover:text-petrol-600 hover:underline text-left w-full">{file.file_name}</button>
-                          <p className="text-sm text-anthracite-500">{file.category}{file.file_size ? ` • ${(file.file_size / 1024).toFixed(1)} KB` : ''}</p>
+                          <p className="text-sm text-anthracite-500">{file.category} • {file.document_status}{file.file_size ? ` • ${(file.file_size / 1024).toFixed(1)} KB` : ''}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
@@ -403,7 +410,7 @@ export function RequestDetail() {
                           {previewLoading === file.id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Eye className="w-5 h-5" />}
                         </button>
                         <button type="button" onClick={() => handleDownloadFile(file)} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Herunterladen" aria-label={`${file.file_name} herunterladen`}><Download className="w-5 h-5" /></button>
-                        {request.status !== 'Abgeschlossen' && <button type="button" onClick={() => handleDeleteFile(file)} className="p-2 hover:bg-red-50 rounded-lg text-anthracite-400 hover:text-red-600" title="Löschen" aria-label={`${file.file_name} löschen`}><Trash2 className="w-5 h-5" /></button>}
+                        {request.status !== 'Abgeschlossen' && !['archiviert', 'storniert'].includes(file.document_status) && <button type="button" onClick={() => handleArchiveFile(file)} className="p-2 hover:bg-petrol-50 rounded-lg text-anthracite-400 hover:text-petrol-600" title="Archivieren" aria-label={`${file.file_name} archivieren`}><Archive className="w-5 h-5" /></button>}
                       </div>
                     </div>
                   ))}
