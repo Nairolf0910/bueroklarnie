@@ -76,14 +76,14 @@ export function Datenschutz() {
           <section>
             <h2 className="text-xl font-semibold text-dark-blue-900 mb-4">5. Soziale Medien</h2>
             <p className="text-anthracite-600 leading-relaxed">
-              Auf dieser Website sind keine Social-Media-Plugins eingebunden. Wir nutzen auch keine Social-Media-Dienste für Marketing oder Analytics.
+              Auf dieser Website sind keine Social-Media-Plugins eingebunden.
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold text-dark-blue-900 mb-4">6. Plugins und Tools</h2>
             <p className="text-anthracite-600 leading-relaxed">
-              Diese Website nutzt keine externen Plugins, Analysetools oder Tracking-Dienste.
+              Für aggregierte Reichweitenstatistiken verwenden wir Vercel Web Analytics von Vercel. Laut Vercel werden keine Drittanbieter-Cookies eingesetzt; erfasst werden können unter anderem Zeitstempel, aufgerufene Seiten, Referrer, ungefähre Standort-, Browser- und Geräteinformationen. Seiten mit Kunden- oder Admin-Inhalten werden nicht erfasst. Bei den übrigen Seiten entfernen wir URL-Parameter, Fragmente und IDs aus Seitenpfaden vor der Übermittlung. Vercel beschreibt die Auswertung als anonym und aggregiert; eine Besucherkennung wird laut Anbieter nach 24 Stunden verworfen. Weitere Angaben finden Sie in den <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noreferrer" className="text-petrol-600 hover:text-petrol-700">Datenschutzhinweisen von Vercel</a>.
             </p>
           </section>
 
