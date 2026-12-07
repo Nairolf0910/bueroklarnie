@@ -59,6 +59,14 @@ export interface UploadedFile {
   ocr_status?: 'offen' | 'laufend' | 'fertig' | 'fehler';
   ocr_language?: string;
   ocr_processed_at?: string;
+  e_invoice_status?: 'offen' | 'laufend' | 'gueltig' | 'ungueltig' | 'kein_xml' | 'fehler';
+  e_invoice_profile?: string | null;
+  e_invoice_report?: {
+    status?: string;
+    profile?: string | null;
+    messages?: string[];
+  } | null;
+  e_invoice_processed_at?: string | null;
   created_at: string;
   updated_at: string;
 }

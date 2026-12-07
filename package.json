@@ -13,16 +13,19 @@
     "admin:dev": "npm --prefix \"./Bueroklarnie Admin App\" run dev",
     "admin:build": "npm --prefix \"./Bueroklarnie Admin App\" run build",
     "admin:dist": "npm --prefix \"./Bueroklarnie Admin App\" run dist",
-    "admin:dist:linux": "npm --prefix \"./Bueroklarnie Admin App\" run dist:linux"
+    "admin:dist:linux": "npm --prefix \"./Bueroklarnie Admin App\" run dist:linux",
+    "admin:dist:windows": "npm --prefix \"./Bueroklarnie Admin App\" run dist:windows"
   },
   "dependencies": {
-    "@capawesome/capacitor-file-picker": "^6.0.1",
     "@capacitor/core": "^6.2.0",
+    "@capawesome/capacitor-file-picker": "^6.0.1",
     "@supabase/supabase-js": "^2.57.4",
     "lucide-react": "^0.344.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.17.0"
+    "react-router-dom": "^7.17.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",

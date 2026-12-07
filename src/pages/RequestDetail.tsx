@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { calculateFileSha256 } from '../lib/fileIntegrity';
+import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';
 import { FilePreviewModal } from '../components/ui/FilePreviewModal';
 import { showToast } from '../components/ui/Toast';
 import type { ServiceRequest, UploadedFile } from '../types/database';
@@ -45,6 +46,8 @@ interface InlineUploadFile {
   file: File;
   status: 'pending' | 'uploading' | 'success' | 'error';
   progress: number;
+  phase?: 'upload' | 'ocr';
+  ocrStatus?: 'fertig' | 'fehler';
   category: 'Rechnung' | 'Quittung' | 'Bankauszug' | 'Sonstiges';
   error?: string;
 }
@@ -190,7 +193,33 @@ export function RequestDetail() {
         const originalSha256 = await calculateFileSha256(item.file);
         const { error: storageErr } = await supabase.storage.from('documents').upload(fileName, item.file, { upsert: false });
         if (storageErr) throw storageErr;
-        const { data: inserted, error: dbErr } = await supabase.from('uploaded_files').insert({ user_id: user!.id, request_id: id, file_name: item.file.name, file_path: fileName, file_type: item.file.type, file_size: item.file.size, category: item.category, original_sha256: originalSha256 }).select().single();
+        let ocrMetadata: {
+          ocr_text?: string;
+          ocr_status?: 'fertig' | 'fehler';
+          ocr_language?: string;
+          ocr_processed_at?: string;
+        } = {};
+        if (supportsInvoiceOcr(item.file)) {
+          updatePending(i, { phase: 'ocr' });
+          try {
+            ocrMetadata = {
+              ocr_text: await recognizeInvoiceText(item.file),
+              ocr_status: 'fertig',
+              ocr_language: 'deu',
+              ocr_processed_at: new Date().toISOString(),
+            };
+          } catch (ocrError) {
+            ocrMetadata = {
+              ocr_status: 'fehler',
+              ocr_language: 'deu',
+              ocr_processed_at: new Date().toISOString(),
+            };
+            updatePending(i, { ocrStatus: 'fehler' });
+            console.error('OCR failed; the original upload will still be saved:', ocrError);
+          }
+          if (ocrMetadata.ocr_status === 'fertig') updatePending(i, { ocrStatus: 'fertig' });
+        }
+        const { data: inserted, error: dbErr } = await supabase.from('uploaded_files').insert({ user_id: user!.id, request_id: id, file_name: item.file.name, file_path: fileName, file_type: item.file.type, file_size: item.file.size, category: item.category, original_sha256: originalSha256, ...ocrMetadata }).select().single();
         if (dbErr) throw new Error(`Die Datei wurde gespeichert, aber ihr Datenbankeintrag ist fehlgeschlagen: ${dbErr.message}. Bitte den Support kontaktieren.`);
         updatePending(i, { status: 'success', progress: 100 });
         setFiles((prev) => [inserted, ...prev]);
@@ -356,8 +385,8 @@ export function RequestDetail() {
                   <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={(e) => { e.preventDefault(); setDragOver(false); addPendingFiles(e.dataTransfer.files); }} className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer mb-4 ${dragOver ? 'border-petrol-500 bg-petrol-100' : 'border-anthracite-300 hover:border-petrol-400 hover:bg-white'}`}>
                     <Upload className="w-8 h-8 text-anthracite-400 mx-auto mb-2" />
                     <p className="text-sm font-medium text-dark-blue-900">Klicken oder Dateien hierher ziehen</p>
-                    <p className="text-xs text-anthracite-500 mt-1">PDF, JPG, PNG, Word, Excel – max. 50 MB</p>
-                    <input ref={fileInputRef} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { addPendingFiles(e.target.files); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
+                    <p className="text-xs text-anthracite-500 mt-1">PDF, XML-E-Rechnung, JPG, PNG, Word, Excel – max. 50 MB</p>
+                    <input ref={fileInputRef} type="file" multiple accept=".pdf,.xml,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { addPendingFiles(e.target.files); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
                   </div>
                   {pendingFiles.length > 0 && (
                     <div className="space-y-2 mb-4">
@@ -368,7 +397,8 @@ export function RequestDetail() {
                             <div className="flex items-center gap-1 flex-shrink-0">
                               {item.status === 'success' && <CheckCircle className="w-4 h-4 text-green-600" />}
                               {item.status === 'error' && <AlertCircle className="w-4 h-4 text-red-500" />}
-                              {item.status === 'uploading' && <Loader2 className="w-4 h-4 animate-spin text-petrol-600" />}
+                              {item.status === 'uploading' && <><Loader2 className="w-4 h-4 animate-spin text-petrol-600" /><span className="text-xs text-petrol-700">{item.phase === 'ocr' ? 'OCR läuft…' : `${item.progress}%`}</span></>}
+                              {item.ocrStatus && <span className={`text-xs ${item.ocrStatus === 'fertig' ? 'text-green-700' : 'text-amber-700'}`}>OCR {item.ocrStatus}</span>}
                               {item.status === 'pending' && <button type="button" aria-label={`${item.file.name} entfernen`} onClick={() => setPendingFiles((p) => p.filter((_, i) => i !== idx))}><X className="w-3.5 h-3.5" /></button>}
                             </div>
                           </div>

@@ -73,9 +73,12 @@ button { cursor: pointer; }
 .reorder-controls { display: grid; grid-template-columns: 18px 24px 24px; align-items: center; color: #91a2a7; }
 .reorder-controls button { width: 22px; height: 22px; padding: 3px; border: 0; background: transparent; color: #647a80; }
 .reorder-controls svg { width: 16px; height: 16px; }
-.document-actions { display: flex; gap: 5px; margin-top: 6px; }
+.document-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .document-actions button { height: 26px; border: 1px solid #c8d5d7; background: #fff; border-radius: 6px; color: #28747d; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 0 7px; }
 .document-actions button svg { width: 13px; height: 13px; }
+.einvoice-result { max-width: 520px; margin-top: 7px; color: #435b60; font-size: 11px; }
+.einvoice-result summary { cursor: pointer; font-weight: 700; }
+.einvoice-result pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px; border-radius: 6px; background: #f3f6f6; white-space: pre-wrap; overflow-wrap: anywhere; font: 10px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ocr-status { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #71858a; }
 .ocr-status.fertig { color: #25835d; }
 .ocr-status.laufend { color: #9a7a20; }

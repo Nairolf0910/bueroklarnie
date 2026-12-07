@@ -45,6 +45,11 @@ interface BackupRun {
   error_message: string | null;
 }
 
+interface EInvoiceValidationResult {
+  fileId: string;
+  xml: string | null;
+}
+
 function bytesToBase64(bytes: Uint8Array) {
   let binary = '';
   const chunkSize = 0x8000;
@@ -58,6 +63,13 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return copy;
+}
+
+function supportsAdminOcr(file: UploadedFile) {
+  return file.file_name.toLowerCase().endsWith('.pdf')
+    || Boolean(file.file_type?.includes('pdf'))
+    || Boolean(file.file_type?.startsWith('image/'))
+    || /\.(jpe?g|png|webp|tiff?)$/i.test(file.file_name);
 }
 
 async function sha256Hex(bytes: Uint8Array) {
@@ -153,6 +165,7 @@ export default function App() {
   const [previewFile, setPreviewFile] = useState<UploadedFile | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [eInvoiceResult, setEInvoiceResult] = useState<EInvoiceValidationResult | null>(null);
   const [exportOrder, setExportOrder] = useState<string[]>([]);
   const [exportRuns, setExportRuns] = useState<Array<{ id: string; status: string; file_name: string | null; file_count: number; started_at: string }>>([]);
 
@@ -171,6 +184,7 @@ export default function App() {
   }, [session]);
 
   useEffect(() => {
+    setEInvoiceResult(null);
     if (selectedCustomerId) void loadCustomerData(selectedCustomerId);
   }, [selectedCustomerId]);
 
@@ -440,6 +454,122 @@ export default function App() {
         ? { ...item, ocr_status: 'fehler', ocr_text: message }
         : item));
       setStatusMessage(`OCR fehlgeschlagen: ${message}`);
+    }
+  };
+
+  const runEInvoiceValidation = async (file: UploadedFile) => {
+    const isPdf = file.file_name.toLowerCase().endsWith('.pdf');
+    const isXml = file.file_name.toLowerCase().endsWith('.xml');
+    if (!isPdf && !isXml) return;
+    if (file.file_size && file.file_size > 50 * 1024 * 1024) {
+      setStatusMessage('E-Rechnungen über 50 MB können nicht mit Mustangproject geprüft werden.');
+      return;
+    }
+
+    let validationStarted = false;
+    setEInvoiceResult(null);
+    setStatusMessage(`Mustangproject prüft: ${file.file_name}`);
+    try {
+      const { error: startError } = await supabase.from('uploaded_files').update({
+        e_invoice_status: 'laufend',
+        e_invoice_processed_at: null,
+      }).eq('id', file.id);
+      if (startError) throw new Error(`Prüfstatus konnte nicht gespeichert werden: ${startError.message}`);
+      validationStarted = true;
+      setFiles((current) => current.map((item) => item.id === file.id
+        ? { ...item, e_invoice_status: 'laufend' }
+        : item));
+
+      const signedUrl = await getSignedUrl(file);
+      const response = await fetch(signedUrl);
+      if (!response.ok) throw new Error(`Beleg konnte nicht geladen werden (HTTP ${response.status}).`);
+      const contentLength = Number(response.headers.get('content-length') || 0);
+      if (contentLength > 50 * 1024 * 1024) throw new Error('Die E-Rechnung ist größer als 50 MB.');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!bytes.length || bytes.length > 50 * 1024 * 1024) {
+        throw new Error('Die E-Rechnung ist leer oder größer als 50 MB.');
+      }
+
+      const result = await window.adminApi.validateEInvoice({
+        name: file.file_name,
+        base64: bytesToBase64(bytes),
+      });
+      const output = [result.validationXml, result.validationStderr, result.extractionOutput, result.extractionError]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 6000);
+      const status = isPdf && !result.extractedXml
+        ? result.extractionError ? 'fehler' : 'kein_xml'
+        : result.validationExitCode === 0
+          ? 'gueltig'
+          : 'ungueltig';
+      const profileValue = output.match(/(?:profile|profil)\s*["'\s:=]+([^\s"'<>]+)/i)?.[1] || null;
+      const profile = profileValue && !['null', 'none', 'unknown'].includes(profileValue.toLowerCase())
+        ? profileValue
+        : null;
+      const report = {
+        status,
+        profile,
+        messages: output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 30),
+      };
+      const processedAt = new Date().toISOString();
+      const { error: saveError } = await supabase.from('uploaded_files').update({
+        e_invoice_status: status,
+        e_invoice_profile: profile,
+        e_invoice_report: report,
+        e_invoice_processed_at: processedAt,
+      }).eq('id', file.id);
+      if (saveError) throw new Error(`Prüfergebnis konnte nicht gespeichert werden: ${saveError.message}`);
+
+      setFiles((current) => current.map((item) => item.id === file.id
+        ? {
+          ...item,
+          e_invoice_status: status,
+          e_invoice_profile: profile,
+          e_invoice_report: report,
+          e_invoice_processed_at: processedAt,
+        }
+        : item));
+      setEInvoiceResult({ fileId: file.id, xml: result.extractedXml });
+      setStatusMessage(`Mustangproject-Prüfung abgeschlossen: ${file.file_name} (${status})`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'E-Rechnungsprüfung fehlgeschlagen.';
+      if (validationStarted) {
+        const processedAt = new Date().toISOString();
+        const { error: saveError } = await supabase.from('uploaded_files').update({
+          e_invoice_status: 'fehler',
+          e_invoice_profile: null,
+          e_invoice_report: { status: 'fehler', messages: [message] },
+          e_invoice_processed_at: processedAt,
+        }).eq('id', file.id);
+        setFiles((current) => current.map((item) => item.id === file.id
+          ? {
+            ...item,
+            e_invoice_status: 'fehler',
+            e_invoice_profile: null,
+            e_invoice_report: { status: 'fehler', messages: [message] },
+            e_invoice_processed_at: processedAt,
+          }
+          : item));
+        setStatusMessage(saveError
+          ? `E-Rechnungsprüfung fehlgeschlagen: ${message}. Fehler beim Speichern des Status: ${saveError.message}`
+          : `E-Rechnungsprüfung fehlgeschlagen: ${message}`);
+      } else {
+        setStatusMessage(`E-Rechnungsprüfung konnte nicht gestartet werden: ${message}`);
+      }
+    }
+  };
+
+  const saveExtractedXml = async (fileName: string, xml: string) => {
+    const name = `${fileName.replace(/\.[^.]+$/, '')}.xml`;
+    try {
+      const result = await window.adminApi.saveFile({
+        name,
+        base64: bytesToBase64(new TextEncoder().encode(xml)),
+      });
+      setStatusMessage(result.canceled ? 'XML-Speicherung abgebrochen.' : `E-Rechnungs-XML gespeichert: ${result.filePath}`);
+    } catch (error) {
+      setStatusMessage(`XML-Speicherung fehlgeschlagen: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
     }
   };
 
@@ -1019,6 +1149,9 @@ export default function App() {
                     onSave={updateFile}
                     onPreview={openPreview}
                     onOcr={runOcr}
+                    onEInvoice={runEInvoiceValidation}
+                    onSaveXml={saveExtractedXml}
+                    extractedXml={eInvoiceResult?.fileId === file.id ? eInvoiceResult.xml : null}
                     onMove={(direction) => {
                       setExportOrder((current) => {
                         const index = current.indexOf(file.id);
@@ -1069,12 +1202,18 @@ function FileEditor({
   onSave,
   onPreview,
   onOcr,
+  onEInvoice,
+  onSaveXml,
+  extractedXml,
   onMove,
 }: {
   file: UploadedFile;
   onSave: (id: string, patch: Partial<UploadedFile>) => void;
   onPreview: (file: UploadedFile) => void;
   onOcr: (file: UploadedFile) => void;
+  onEInvoice: (file: UploadedFile) => void;
+  onSaveXml: (fileName: string, xml: string) => void;
+  extractedXml: string | null;
   onMove: (direction: -1 | 1) => void;
 }) {
   const [category, setCategory] = useState(file.category || 'Sonstiges');
@@ -1098,6 +1237,14 @@ function FileEditor({
   const [documentStatus, setDocumentStatus] = useState(file.document_status || 'offen');
   const [reviewNotes, setReviewNotes] = useState(file.review_notes || '');
   const [verified, setVerified] = useState(Boolean(file.is_verified));
+  const eInvoiceStatusLabels: Record<NonNullable<UploadedFile['e_invoice_status']>, string> = {
+    offen: 'Offen',
+    laufend: 'Prüfung läuft',
+    gueltig: 'Gültig',
+    ungueltig: 'Ungültig',
+    kein_xml: 'Kein XML extrahierbar',
+    fehler: 'Prüffehler',
+  };
 
   const save = () => {
     onSave(file.id, {
@@ -1150,8 +1297,22 @@ function FileEditor({
           </small>
           <div className="document-actions">
             <button type="button" onClick={() => onPreview(file)}><Eye /> Vorschau</button>
-            <button type="button" onClick={() => onOcr(file)} disabled={file.ocr_status === 'laufend'}><ScanText /> OCR</button>
+            {supportsAdminOcr(file) && (
+              <button type="button" onClick={() => onOcr(file)} disabled={file.ocr_status === 'laufend'}><ScanText /> OCR</button>
+            )}
+            {/\.(pdf|xml)$/i.test(file.file_name) && (
+              <button type="button" onClick={() => onEInvoice(file)} disabled={file.e_invoice_status === 'laufend'}>
+                <FileCheck2 /> {file.e_invoice_status === 'laufend' ? 'Prüfung läuft…' : 'E-Rechnung prüfen'}
+              </button>
+            )}
+            {extractedXml && <button type="button" onClick={() => onSaveXml(file.file_name, extractedXml)}><Download /> XML speichern</button>}
           </div>
+          {file.e_invoice_status && (
+            <details className="einvoice-result">
+              <summary>E-Rechnung: {eInvoiceStatusLabels[file.e_invoice_status]}{file.e_invoice_profile ? ` · ${file.e_invoice_profile}` : ''}</summary>
+              {file.e_invoice_report?.messages?.length ? <pre>{file.e_invoice_report.messages.join('\n')}</pre> : null}
+            </details>
+          )}
         </div>
       </div>
       <div>

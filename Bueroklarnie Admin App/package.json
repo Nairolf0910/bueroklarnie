@@ -5,10 +5,28 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "dev": "node scripts/prepare-mustang.mjs && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "build": "tsc -b && vite build",
-    "dist": "npm run build && electron-builder",
-    "dist:linux": "npm run build && electron-builder --linux"
+    "prepare:mustang:linux": "node scripts/prepare-mustang.mjs linux",
+    "prepare:mustang:windows": "node scripts/prepare-mustang.mjs windows",
+    "dist": "node scripts/prepare-mustang.mjs && npm run build && electron-builder",
+    "dist:linux": "node scripts/prepare-mustang.mjs linux && npm run build && electron-builder --linux",
+    "dist:windows": "node scripts/prepare-mustang.mjs windows && npm run build && electron-builder --win"
+  },
+  "build": {
+    "extraResources": [
+      {
+        "from": "resources/mustang",
+        "to": "mustang",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": ["nsis"]
+    },
+    "linux": {
+      "target": ["AppImage"]
+    }
   },
   "keywords": [],
   "author": "",

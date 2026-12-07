@@ -14,12 +14,15 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { calculateFileSha256 } from '../lib/fileIntegrity';
+import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';
 import type { PickedFile } from '@capawesome/capacitor-file-picker';
 
 interface FileWithProgress {
   file: File;
   progress: number;
   status: 'pending' | 'uploading' | 'success' | 'error';
+  phase?: 'upload' | 'ocr';
+  ocrStatus?: 'fertig' | 'fehler';
   error?: string;
   category: 'Rechnung' | 'Quittung' | 'Bankauszug' | 'Sonstiges';
   description: string;
@@ -41,6 +44,8 @@ const categories = [
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
+  'application/xml',
+  'text/xml',
   'image/jpeg',
   'image/png',
   'image/webp',
@@ -162,7 +167,7 @@ export function Upload() {
     try {
       const { FilePicker } = await import('@capawesome/capacitor-file-picker');
       const result = await FilePicker.pickFiles({
-        types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+        types: ['application/pdf', 'application/xml', 'text/xml', 'image/jpeg', 'image/png', 'image/webp'],
         limit: 0,
         readData: true,
       });
@@ -243,6 +248,33 @@ export function Upload() {
 
         if (uploadError) throw uploadError;
 
+        let ocrMetadata: {
+          ocr_text?: string;
+          ocr_status?: 'fertig' | 'fehler';
+          ocr_language?: string;
+          ocr_processed_at?: string;
+        } = {};
+        if (supportsInvoiceOcr(fileItem.file)) {
+          updateFile(i, { phase: 'ocr' });
+          try {
+            ocrMetadata = {
+              ocr_text: await recognizeInvoiceText(fileItem.file),
+              ocr_status: 'fertig',
+              ocr_language: 'deu',
+              ocr_processed_at: new Date().toISOString(),
+            };
+          } catch (ocrError) {
+            ocrMetadata = {
+              ocr_status: 'fehler',
+              ocr_language: 'deu',
+              ocr_processed_at: new Date().toISOString(),
+            };
+            updateFile(i, { ocrStatus: 'fehler' });
+            console.error('OCR failed; the original upload will still be saved:', ocrError);
+          }
+          if (ocrMetadata.ocr_status === 'fertig') updateFile(i, { ocrStatus: 'fertig' });
+        }
+
         const { error: dbError } = await supabase.from('uploaded_files').insert({
           user_id: user!.id,
           file_name: fileItem.file.name,
@@ -253,6 +285,7 @@ export function Upload() {
           description: fileItem.description || null,
           request_id: selectedRequestId || null,
           original_sha256: originalSha256,
+          ...ocrMetadata,
         });
 
         if (dbError) {
@@ -374,7 +407,7 @@ export function Upload() {
               {isNative ? 'Dateien aus Galerie oder Ordner wählen' : 'Klicken oder Dateien hierher ziehen'}
             </p>
             <p className="text-sm text-anthracite-500">
-              PDF, JPG, PNG{!isNative && ', Word, Excel'} – max. 50 MB pro Datei
+              PDF, XML-E-Rechnung, JPG, PNG{!isNative && ', Word, Excel'} – max. 50 MB pro Datei
             </p>
 
             {/* Web-only: versteckter File-Input bleibt immer verfügbar als Fallback */}
@@ -382,7 +415,7 @@ export function Upload() {
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"
+              accept=".pdf,.xml,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"
               className="hidden"
               onChange={handleFileSelect}
             />
@@ -433,6 +466,11 @@ export function Upload() {
                             <CheckCircle className="w-3 h-3" /> Hochgeladen
                           </span>
                         )}
+                        {fileItem.ocrStatus && (
+                          <span className={`text-xs ${fileItem.ocrStatus === 'fertig' ? 'text-green-700' : 'text-amber-700'}`}>
+                            OCR: {fileItem.ocrStatus === 'fertig' ? 'fertig' : 'fehlgeschlagen'}
+                          </span>
+                        )}
                         {fileItem.status === 'error' && (
                           <span className="flex items-center gap-1 text-xs text-red-600">
                             <AlertCircle className="w-3 h-3" /> {fileItem.error}
@@ -440,7 +478,8 @@ export function Upload() {
                         )}
                         {fileItem.status === 'uploading' && (
                           <span className="flex items-center gap-1 text-xs text-petrol-600">
-                            <Loader2 className="w-3 h-3 animate-spin" /> {fileItem.progress}%
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            {fileItem.phase === 'ocr' ? 'OCR läuft…' : `${fileItem.progress}%`}
                           </span>
                         )}
                       </div>
@@ -552,7 +591,7 @@ export function Upload() {
         <div className="mt-8 bg-dark-blue-50 rounded-xl p-6 border border-dark-blue-100">
           <h3 className="font-semibold text-dark-blue-900 mb-2">Hinweis zum Upload</h3>
           <ul className="text-sm text-anthracite-600 space-y-1.5">
-            <li>• Unterstützte Formate: PDF, JPG, PNG{!isNative && ', Word, Excel, TXT'}</li>
+            <li>• Unterstützte Formate: PDF, XML-E-Rechnung, JPG, PNG{!isNative && ', Word, Excel, TXT'}</li>
             <li>• Maximale Dateigröße: 50 MB pro Datei</li>
             <li>• Ihre Dokumente werden DSGVO-konform gespeichert</li>
             <li>• Bitte laden Sie nur Ihre eigenen Belege hoch</li>

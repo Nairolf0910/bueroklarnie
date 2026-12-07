@@ -5,6 +5,7 @@ dist-electron/
 release/
 out/
 coverage/
+resources/mustang/
 .env
 .env.*
 !.env.example

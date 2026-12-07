@@ -18,12 +18,15 @@ Eigenständige Desktop-App zur Verwaltung und Prüfung hochgeladener Belege.
 - Entschlüsseltes Backup kann zur manuellen Wiederherstellung lokal entpackt werden
 - Excel-/CSV-Import mit Vorschau, Zuordnung zu App-Belegen und Anlage externer Buchungszeilen
 - Excel-Export mit Belegjournal, monatlicher GuV, Prüfhinweisen und revisionsorientiertem Import-/Exportprotokoll
+- Automatische OCR beim Website-Upload sowie manuelle OCR in der Desktop-App
+- Lokale E-Rechnungsprüfung mit Mustangproject: PDF/XML erkennen, eingebettetes XML extrahieren, Validierungsbericht speichern und XML lokal exportieren
+- Mitgelieferte Java-21-JRE für Windows x64 und Linux x64; Belegdateien werden für die Mustang-Prüfung nicht an einen externen Prüfdienst gesendet
 
 Der Mandant ist entsprechend der gewählten Betriebsart ein gemeinsames Büro. Die Mandantenstruktur unterstützt mehrere Admin-Konten innerhalb dieses Büros; sie trennt noch keine voneinander unabhängigen Buchhaltungsbüros.
 
 ## Supabase-Sicherheit und Einrichtung
 
-1. Im Supabase SQL Editor die Datenbankmigrationen in Zeitstempel-Reihenfolge ausführen, einschließlich `20261207005500_audit_immutable_documents.sql` und `20261207012000_accounting_import_export.sql`. Danach `../supabase/reset_rls_policies.sql` ausführen, damit die Tabellenrichtlinien und API-Rechte konsistent gesetzt werden.
+1. Im Supabase SQL Editor die Datenbankmigrationen in Zeitstempel-Reihenfolge ausführen, einschließlich `20261207005500_audit_immutable_documents.sql`, `20261207012000_accounting_import_export.sql` und `20261207013000_einvoice_mustang_validation.sql`. Danach `../supabase/reset_rls_policies.sql` ausführen, damit die Tabellenrichtlinien und API-Rechte konsistent gesetzt werden.
 2. Im Supabase Dashboard unter **Storage** sicherstellen, dass `documents` und `admin-backups` **private** Buckets sind.
 3. Unter **Storage → Policies** alle bisherigen Policies für `documents` und `admin-backups` entfernen. Policies auf `storage.objects` können sich addieren; eine alte, weiter gefasste Policy würde die neuen Regeln aushebeln.
 4. Danach dieses SQL im SQL Editor ausführen. Es erstellt nur `SELECT`- und `INSERT`-Policies; es gibt absichtlich keine `UPDATE`- oder `DELETE`-Policies:
@@ -70,6 +73,22 @@ Die Website und Desktop-App verwenden kurzlebige Signed URLs. Dokumentdateien k�
 Neue Uploads erhalten einen SHA-256-Hash. Bereits vorhandene Dateien haben bis zu einer gesonderten Bestandsprüfung keinen gespeicherten Hash. Das ist eine GoBD-orientierte Integritätsspur, keine Bescheinigung vollständiger GoBD-Konformität.
 
 Die Storage-Policies werden absichtlich im Supabase Dashboard eingerichtet; Storage-Objekt-Policies lassen sich in diesem Projekt nicht zuverlässig über die normale SQL-Migration verwalten.
+
+## OCR und E-Rechnungen
+
+- Website-Uploads von PDFs und Bildern starten OCR im Browser automatisch. Der erkannte Text wird als Beleg-Metadatum gespeichert; wenn OCR fehlschlägt, bleibt der Originalupload erhalten. Das Sprachmodell wird lokal im Browser verarbeitet, nicht der Beleg an einen OCR-Prüfdienst gesendet.
+- In der Desktop-App **E-Rechnung prüfen** bei PDF oder XML auswählen. Mustangproject läuft vollständig lokal mit der gebündelten Java-21-Laufzeit. PDFs werden auf eingebettete XML-Daten geprüft und diese können anschließend über **XML speichern** lokal exportiert werden.
+- Status, ermitteltes Profil und begrenzte Prüfausgabe werden in `uploaded_files` und `audit_logs` gespeichert. Der XML-Inhalt wird nicht zusätzlich in Supabase abgelegt.
+- Die Validierung ist eine technische Prüfung und keine steuerliche oder rechtliche Bestätigung.
+
+Zum Vorbereiten der Laufzeit ohne Desktop-Build:
+
+```bash
+npm --prefix "Bueroklarnie Admin App" run prepare:mustang:linux
+npm --prefix "Bueroklarnie Admin App" run prepare:mustang:windows
+```
+
+Die Windows-Laufzeit muss auf einem Windows-x64-System vorbereitet bzw. das Windows-Paket dort gebaut werden. Die Mustang-CLI und Java-Laufzeit werden beim Vorbereiten heruntergeladen und per SHA-256 geprüft; die Runtime wird nicht ins Git-Repository eingecheckt.
 
 ## Excel-Import und GuV
 
