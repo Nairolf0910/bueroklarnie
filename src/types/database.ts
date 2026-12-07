@@ -67,8 +67,10 @@ export interface UploadedFile {
   purpose?: string;
   account_number?: string;
   contra_account?: string;
+  receipt_number?: string;
+  accounting_type?: 'einnahme' | 'ausgabe' | null;
   business_share?: number;
-  vat_deductible?: boolean;
+  vat_deductible?: boolean | null;
   private_share?: number;
   document_status: 'offen' | 'geprueft' | 'beanstandet' | 'uebernommen' | 'archiviert' | 'storniert';
   original_sha256?: string | null;
@@ -98,8 +100,8 @@ export interface AuditLog {
   id: string;
   actor_user_id: string;
   subject_user_id: string;
-  action: 'upload_created' | 'category_changed' | 'document_status_changed' | 'export_started' | 'export_status_changed';
-  entity_type: 'uploaded_file' | 'export_run';
+  action: string;
+  entity_type: 'uploaded_file' | 'export_run' | 'accounting_entry' | 'accounting_import';
   entity_id: string;
   details: Record<string, unknown>;
   created_at: string;

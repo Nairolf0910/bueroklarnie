@@ -1,4 +1,4 @@
--- Run the schema migrations first, including the audit/immutable-documents migration.
+-- Run the schema migrations first, including the audit/immutable-documents and accounting import/export migrations.
 -- RLS policy reset for the schema in db_backup/backup_bueroklarnie.sql.
 -- Run in the Supabase SQL editor as postgres. This changes policies and grants,
 -- but does not delete application data or replace existing application triggers.
@@ -57,6 +57,8 @@ alter table public.workspace_customers enable row level security;
 alter table public.training_progress enable row level security;
 alter table public.backup_runs enable row level security;
 alter table public.audit_logs enable row level security;
+alter table public.accounting_entries enable row level security;
+alter table public.accounting_import_runs enable row level security;
 
 -- Also protect any additional public tables not listed above.
 do $$
@@ -227,6 +229,16 @@ with check (user_id = auth.uid());
 
 create policy backup_runs_admin_all
 on public.backup_runs for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy accounting_entries_admin_all
+on public.accounting_entries for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy accounting_import_runs_admin_all
+on public.accounting_import_runs for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
@@ -591,6 +603,10 @@ revoke delete on public.uploaded_files from anon, authenticated;
 grant select, insert, update on public.uploaded_files to authenticated;
 revoke all on public.audit_logs from anon, authenticated;
 grant select on public.audit_logs to authenticated;
+
+revoke all on public.accounting_entries, public.accounting_import_runs from anon, authenticated;
+grant select, insert, update on public.accounting_entries, public.accounting_import_runs to authenticated;
+revoke delete on public.accounting_entries, public.accounting_import_runs from anon, authenticated;
 
 grant select, update, delete on public.contact_messages to authenticated;
 grant insert, update on public.contact_messages to authenticated;
