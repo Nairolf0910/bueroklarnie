@@ -8,9 +8,39 @@ const { promisify } = require('util');
 const execFileAsync = promisify(execFile);
 const MUSTANG_VERSION = '2.26.0';
 const MAX_EINVOICE_BYTES = 50 * 1024 * 1024;
+const CUSTOMER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let mainWindow = null;
+let pendingCustomerId = null;
+
+function customerIdFromUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'bueroklarnie-admin:') return null;
+    const id = url.hostname === 'customer' ? url.pathname.slice(1) : '';
+    return CUSTOMER_ID_PATTERN.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function deliverPendingCustomerId() {
+  if (!pendingCustomerId || !mainWindow || mainWindow.webContents.isLoading()) return;
+  mainWindow.webContents.send('open-customer', pendingCustomerId);
+  pendingCustomerId = null;
+}
+
+function handleDeepLink(value) {
+  const customerId = customerIdFromUrl(value);
+  if (!customerId) return;
+  pendingCustomerId = customerId;
+  if (mainWindow && !mainWindow.webContents.isLoading()) {
+    deliverPendingCustomerId();
+  }
+  mainWindow?.focus();
+}
 
 function createWindow() {
-  const win = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 1100,
@@ -23,14 +53,39 @@ function createWindow() {
     },
   });
 
+  mainWindow.webContents.on('did-finish-load', deliverPendingCustomerId);
+  mainWindow.on('closed', () => { mainWindow = null; });
   if (!app.isPackaged) {
-    win.loadURL('http://127.0.0.1:5173');
+    mainWindow.loadURL('http://127.0.0.1:5173');
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html'));
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 }
 
-app.whenReady().then(createWindow);
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const deepLink = commandLine.find((argument) => argument.startsWith('bueroklarnie-admin://'));
+    if (deepLink) handleDeepLink(deepLink);
+    mainWindow?.focus();
+  });
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleDeepLink(url);
+  });
+
+  app.whenReady().then(() => {
+    if (app.isPackaged) {
+      app.setAsDefaultProtocolClient('bueroklarnie-admin');
+    } else {
+      app.setAsDefaultProtocolClient('bueroklarnie-admin', process.execPath, [path.resolve(process.argv[1])]);
+      const deepLink = process.argv.find((argument) => argument.startsWith('bueroklarnie-admin://'));
+      if (deepLink) handleDeepLink(deepLink);
+    }
+    createWindow();
+  });
+}
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

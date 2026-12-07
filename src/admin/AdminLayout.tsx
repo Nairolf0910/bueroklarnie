@@ -16,6 +16,7 @@ import {
   ChevronRight,
   GraduationCap,
   UserCog,
+  PackageCheck,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +27,7 @@ const navigation = [
   { name: 'Kunden',     href: '/admin/kunden',      icon: Users },
   { name: 'Aufträge',   href: '/admin/auftraege',   icon: FileText },
   { name: 'Dateien',    href: '/admin/dateien',     icon: Upload },
+  { name: 'Belegakten & PDFs', href: '/admin/belegakten', icon: PackageCheck },
   { name: 'Kontakte',   href: '/admin/kontakte',    icon: Mail },
   { name: 'Notizen',    href: '/admin/notizen',     icon: MessageCircle },
   { name: 'Aufgaben',   href: '/admin/aufgaben',    icon: ClipboardList },

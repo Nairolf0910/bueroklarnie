@@ -202,6 +202,18 @@ on public.export_run_events for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
+create policy agb_acceptances_admin_read
+on public.agb_acceptances for select to authenticated
+using (public.is_admin());
+
+create policy customer_deliveries_read_own_or_admin
+on public.customer_deliveries for select to authenticated
+using (user_id = auth.uid() or public.is_admin());
+
+create policy customer_deliveries_insert_admin
+on public.customer_deliveries for insert to authenticated
+with check (public.is_admin() and created_by = auth.uid());
+
 create policy workspaces_admin_all
 on public.workspaces for all to authenticated
 using (public.is_admin())
@@ -546,6 +558,77 @@ on public.posts for all to anon, authenticated
 using (false)
 with check (false);
 
+-- AGB consent is required for customer access, including direct API calls.
+create policy agb_acceptance_required
+on public.service_requests as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.uploaded_files as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.notes as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.request_messages as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.request_events as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.notifications as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.activity_log as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.audit_logs as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.accounting_import_runs as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.accounting_entries as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.export_runs as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.export_run_events as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy agb_acceptance_required
+on public.file_access_log as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
+create policy customer_deliveries_agb_acceptance_required
+on public.customer_deliveries as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
 -- In Supabase Dashboard > Storage, keep `documents` and `admin-backups`
 -- private. Remove all existing policies for these buckets before adding these.
 -- `documents`: authenticated SELECT and INSERT only, each with:
@@ -598,6 +681,9 @@ grant select, insert, update, delete on
   public.training_progress,
   public.backup_runs
 to authenticated;
+
+grant select on public.agb_acceptances to authenticated;
+grant select, insert on public.customer_deliveries to authenticated;
 
 revoke delete on public.uploaded_files from anon, authenticated;
 grant select, insert, update on public.uploaded_files to authenticated;

@@ -15,5 +15,6 @@ interface Window {
     openBackup: () => Promise<{ name: string; base64: string } | null>;
     chooseFolder: () => Promise<string | null>;
     writeFiles: (payload: { folder: string; files: Array<{ name: string; base64: string }> }) => Promise<string[]>;
+    onOpenCustomer: (callback: (customerId: string) => void) => () => void;
   };
 }

@@ -36,6 +36,7 @@ const AdminKundeDetail   = lazy(() => import('./admin/pages/AdminKundeDetail').t
 const AdminAuftraege     = lazy(() => import('./admin/pages/AdminAuftraege').then(m => ({ default: m.AdminAuftraege })));
 const AdminAuftragDetail = lazy(() => import('./admin/pages/AdminAuftragDetail').then(m => ({ default: m.AdminAuftragDetail })));
 const AdminDateien       = lazy(() => import('./admin/pages/AdminDateien').then(m => ({ default: m.AdminDateien })));
+const AdminBelegakten    = lazy(() => import('./admin/pages/AdminBelegakten').then(m => ({ default: m.AdminBelegakten })));
 const AdminKontakte      = lazy(() => import('./admin/pages/AdminKontakte').then(m => ({ default: m.AdminKontakte })));
 const AdminNotizen       = lazy(() => import('./admin/pages/AdminNotizen').then(m => ({ default: m.AdminNotizen })));
 const AdminAufgaben      = lazy(() => import('./admin/pages/AdminAufgaben').then(m => ({ default: m.AdminAufgaben })));
@@ -128,6 +129,7 @@ function AppLayout() {
                 <Route path="auftraege" element={<AdminAuftraege />} />
                 <Route path="auftraege/:id" element={<AdminAuftragDetail />} />
                 <Route path="dateien" element={<AdminDateien />} />
+                <Route path="belegakten" element={<AdminBelegakten />} />
                 <Route path="kontakte" element={<AdminKontakte />} />
                 <Route path="notizen" element={<AdminNotizen />} />
                 <Route path="aufgaben" element={<AdminAufgaben />} />

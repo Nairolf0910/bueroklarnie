@@ -13,6 +13,7 @@ import {
   MessageCircle,
   CheckCircle,
   AlertCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -315,6 +316,22 @@ export function AdminKundeDetail() {
             >
               AGB-Versionen ansehen
             </a>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link
+                to={`/admin/belegakten?customer=${profile.id}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-petrol-600 px-3 py-2 text-sm font-medium text-white hover:bg-petrol-700"
+              >
+                <FileText className="h-4 w-4" />
+                Belegakte / Kunden-PDF
+              </Link>
+              <a
+                href={`bueroklarnie-admin://customer/${profile.id}`}
+                className="inline-flex items-center gap-2 rounded-lg border border-anthracite-300 px-3 py-2 text-sm font-medium text-anthracite-700 hover:bg-anthracite-50"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Desktop-App öffnen
+              </a>
+            </div>
           </div>
         </div>
       </section>

@@ -348,6 +348,7 @@ export function AdminDashboard() {
           <div className="space-y-2">
             {[
               { to: '/admin/auftraege', label: 'Aufträge verwalten', sub: `${stats?.openRequests || 0} offene Aufträge`, icon: FileText, bg: 'bg-petrol-50 hover:bg-petrol-100', iconBg: 'bg-petrol-100', iconColor: 'text-petrol-700' },
+              { to: '/admin/belegakten', label: 'Belegakten & PDFs', sub: 'PDF erstellen und Kunden bereitstellen', icon: FileCheck, bg: 'bg-green-50 hover:bg-green-100', iconBg: 'bg-green-100', iconColor: 'text-green-700' },
               { to: '/admin/kunden',    label: 'Kundenübersicht',     sub: `${stats?.totalClients || 0} Kunden`,            icon: Users,     bg: 'bg-dark-blue-50 hover:bg-dark-blue-100', iconBg: 'bg-dark-blue-100', iconColor: 'text-dark-blue-700' },
               { to: '/admin/aufgaben',  label: 'Aufgaben',             sub: `${stats?.requestsByStatus?.['Rückfrage'] || 0} Rückfragen`, icon: AlertCircle, bg: 'bg-orange-50 hover:bg-orange-100', iconBg: 'bg-orange-100', iconColor: 'text-orange-700' },
             ].map((item) => (

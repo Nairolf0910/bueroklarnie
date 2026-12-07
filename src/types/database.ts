@@ -116,6 +116,19 @@ export interface AuditLog {
   created_at: string;
 }
 
+export interface CustomerDelivery {
+  id: string;
+  user_id: string;
+  export_run_id: string | null;
+  file_name: string;
+  storage_path: string;
+  file_size: number;
+  checksum_sha256: string;
+  file_count: number;
+  created_by: string;
+  created_at: string;
+}
+
 export interface Notification {
   id: string;
   user_id: string;

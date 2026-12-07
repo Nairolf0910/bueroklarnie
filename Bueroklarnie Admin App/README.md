@@ -11,7 +11,7 @@ Eigenständige Desktop-App zur Verwaltung und Prüfung hochgeladener Belege.
 - Bearbeitung von Kategorie, Verwendungszweck, Belegdatum, Betrag, Empfänger und Prüfstatus
 - Speicherung von Steuer-Metadaten in den vorhandenen Feldern `description` und `tags`
 - Download aller gefilterten Originaldateien in einen gewählten Ordner
-- Erstellung einer geordneten PDF-Akte mit Deckblatt, Belegregister und eingebetteten PDF-/Bilddateien
+- Erstellung einer geordneten PDF-Akte mit Deckblatt, Belegregister und eingebetteten PDF-/Bilddateien; die fertige Akte wird zusätzlich privat im Kundenkonto bereitgestellt
 - Geführte Admin-Schulung und geteilter Büro-Mandant mit mehreren Admin-Konten
 - AES-256-GCM-verschlüsselte Backups mit Datenbanktabellen und Originaldateien
 - Cloud-Backup in Supabase Storage, lokales Backup, SHA-256-Prüfsumme und Backuphistorie
@@ -26,8 +26,8 @@ Der Mandant ist entsprechend der gewählten Betriebsart ein gemeinsames Büro. D
 
 ## Supabase-Sicherheit und Einrichtung
 
-1. Im Supabase SQL Editor die Datenbankmigrationen in Zeitstempel-Reihenfolge ausführen, einschließlich `20261207005500_audit_immutable_documents.sql`, `20261207012000_accounting_import_export.sql` und `20261207013000_einvoice_mustang_validation.sql`. Danach `../supabase/reset_rls_policies.sql` ausführen, damit die Tabellenrichtlinien und API-Rechte konsistent gesetzt werden.
-2. Im Supabase Dashboard unter **Storage** sicherstellen, dass `documents` und `admin-backups` **private** Buckets sind.
+1. Im Supabase SQL Editor die Datenbankmigrationen in Zeitstempel-Reihenfolge ausführen, einschließlich `20261207005500_audit_immutable_documents.sql`, `20261207012000_accounting_import_export.sql`, `20261207013000_einvoice_mustang_validation.sql` und `20261208010000_customer_deliveries.sql`. Danach `../supabase/reset_rls_policies.sql` ausführen, damit die Tabellenrichtlinien und API-Rechte konsistent gesetzt werden.
+2. Im Supabase Dashboard unter **Storage** sicherstellen, dass `documents`, `admin-backups` und `customer-exports` **private** Buckets sind. `customer-exports` und seine Zugriffsrichtlinien werden durch die Migration eingerichtet; diese Richtlinien nicht löschen.
 3. Unter **Storage → Policies** alle bisherigen Policies für `documents` und `admin-backups` entfernen. Policies auf `storage.objects` können sich addieren; eine alte, weiter gefasste Policy würde die neuen Regeln aushebeln.
 4. Danach dieses SQL im SQL Editor ausführen. Es erstellt nur `SELECT`- und `INSERT`-Policies; es gibt absichtlich keine `UPDATE`- oder `DELETE`-Policies:
 
@@ -72,7 +72,14 @@ Die Website und Desktop-App verwenden kurzlebige Signed URLs. Dokumentdateien k�
 
 Neue Uploads erhalten einen SHA-256-Hash. Bereits vorhandene Dateien haben bis zu einer gesonderten Bestandsprüfung keinen gespeicherten Hash. Das ist eine GoBD-orientierte Integritätsspur, keine Bescheinigung vollständiger GoBD-Konformität.
 
-Die Storage-Policies werden absichtlich im Supabase Dashboard eingerichtet; Storage-Objekt-Policies lassen sich in diesem Projekt nicht zuverlässig über die normale SQL-Migration verwalten.
+Die älteren Storage-Policies für `documents` und `admin-backups` werden wie oben beschrieben im Dashboard abgestimmt. Die Migration für `customer-exports` richtet die separaten Kunden-Downloadrechte ein.
+
+## Gemeinsames Web-Dashboard und Desktop-App
+
+- Website-Admin: **Admin → Belegakten & PDFs**. Dort Kundenbelege auswählen, Reihenfolge ändern, eine geordnete PDF-Akte erstellen und direkt im Kunden-Dashboard bereitstellen.
+- Desktop-App und Website arbeiten auf denselben Supabase-Daten. Eine separat erstellte PDF wird ebenfalls im privaten Kundenkonto veröffentlicht; das lokale Speichern bleibt optional.
+- In der Website-Kundenakte und auf der Belegakten-Seite öffnet **Desktop-App öffnen** die installierte Anwendung direkt bei diesem Kunden. Die Desktop-App muss auf dem Rechner installiert sein; beim ersten Öffnen meldet sich der Admin in der App separat mit seinem Supabase-Admin-Konto an.
+- Kunden finden bereitgestellte PDFs im eigenen Website-Dashboard unter **Fertige Belegakten**. Zugriff erfolgt über kurzlebige signierte Download-Links und ist durch RLS auf den jeweiligen Kunden beschränkt.
 
 ## OCR und E-Rechnungen
 

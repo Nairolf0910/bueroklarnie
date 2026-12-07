@@ -27,7 +27,7 @@ const BACKUP_TABLES = [
   'faq_entries', 'pricing_plans', 'process_steps', 'trust_items', 'site_settings',
   'posts', 'comments', 'blog_users', 'export_runs', 'export_run_events',
   'workspaces', 'workspace_members', 'workspace_customers', 'training_progress', 'backup_runs',
-  'accounting_entries', 'accounting_import_runs',
+  'accounting_entries', 'accounting_import_runs', 'customer_deliveries',
   'audit_logs',
 ];
 
@@ -168,6 +168,7 @@ export default function App() {
   const [eInvoiceResult, setEInvoiceResult] = useState<EInvoiceValidationResult | null>(null);
   const [exportOrder, setExportOrder] = useState<string[]>([]);
   const [exportRuns, setExportRuns] = useState<Array<{ id: string; status: string; file_name: string | null; file_count: number; started_at: string }>>([]);
+  const [pendingCustomerId, setPendingCustomerId] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -175,6 +176,24 @@ export default function App() {
     setAuthLoading(false);
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!window.adminApi?.onOpenCustomer) return;
+    return window.adminApi.onOpenCustomer((customerId) => setPendingCustomerId(customerId));
+  }, []);
+
+  useEffect(() => {
+    if (!pendingCustomerId || !profiles.length) return;
+    if (profiles.some((profile) => profile.id === pendingCustomerId)) {
+      setSelectedCustomerId(pendingCustomerId);
+      setActiveView('files');
+      setPendingCustomerId('');
+      setStatusMessage('Kundenakte aus dem Web-Dashboard geöffnet.');
+    } else if (profiles.length > 0) {
+      setPendingCustomerId('');
+      setStatusMessage('Der Kunde aus dem Dashboard ist für dieses Administratorkonto nicht verfügbar.');
+    }
+  }, [pendingCustomerId, profiles]);
 
   useEffect(() => {
     if (session) {
@@ -795,33 +814,62 @@ export default function App() {
     const bytes = await output.save();
     const outputChecksum = await sha256Hex(bytes);
     const base64 = bytesToBase64(bytes);
-    const result = await window.adminApi.saveFile({ name: fileName, base64 });
+    const deliveryId = crypto.randomUUID();
+    const storagePath = `${selectedCustomerId}/${deliveryId}/${fileName}`;
+    const { error: uploadError } = await supabase.storage
+      .from('customer-exports')
+      .upload(storagePath, bytes, { contentType: 'application/pdf', upsert: false });
+    if (uploadError) throw new Error(`PDF konnte nicht im Kundenkonto bereitgestellt werden: ${uploadError.message}`);
+
+    const { error: deliveryError } = await supabase.from('customer_deliveries').insert({
+      id: deliveryId,
+      user_id: selectedCustomerId,
+      export_run_id: exportRunId,
+      file_name: fileName,
+      storage_path: storagePath,
+      file_size: bytes.byteLength,
+      checksum_sha256: outputChecksum,
+      file_count: orderedFiles.length,
+      created_by: session?.user.id,
+    });
+    if (deliveryError) {
+      await supabase.storage.from('customer-exports').remove([storagePath]);
+      throw new Error(`PDF wurde hochgeladen, aber nicht im Kundenkonto bereitgestellt: ${deliveryError.message}`);
+    }
+
+    let localResult: { canceled: boolean; filePath?: string } = { canceled: true };
+    let localSaveError = '';
+    try {
+      localResult = await window.adminApi.saveFile({ name: fileName, base64 });
+    } catch (error) {
+      localSaveError = error instanceof Error ? error.message : 'Unbekannter Fehler beim lokalen Speichern.';
+    }
 
     if (exportRunId) {
       const { error: completionError } = await supabase.from('export_runs').update({
-        status: result.canceled ? 'abgebrochen' : 'fertig',
-        file_path: result.canceled ? null : result.filePath,
+        status: 'fertig',
+        file_path: storagePath,
         output_checksum: outputChecksum,
         result_summary: {
+          customerDeliveryId: deliveryId,
           fileCount: orderedFiles.length,
           includedPdfPages: orderedFiles.length,
           unsupportedFiles: unsupported,
           outputChecksum,
+          localFilePath: localResult.filePath || null,
         },
         completed_at: new Date().toISOString(),
       }).eq('id', exportRunId);
       if (completionError) {
-        setStatusMessage(`PDF ${result.canceled ? 'abgebrochen' : 'gespeichert'}, aber der Exportstatus konnte nicht aktualisiert werden: ${completionError.message}`);
+        setStatusMessage(`PDF wurde im Kundenkonto bereitgestellt, aber das Exportprotokoll konnte nicht aktualisiert werden: ${completionError.message}`);
         return;
       }
       const { error: completionEventError } = await supabase.from('export_run_events').insert({
         export_run_id: exportRunId,
-        event_type: result.canceled ? 'export_cancelled' : 'export_completed',
-        status: result.canceled ? 'abgebrochen' : 'fertig',
-        message: result.canceled
-          ? 'Export wurde vom Benutzer abgebrochen.'
-          : `PDF wurde gespeichert. Prüfsumme: ${outputChecksum}`,
-        metadata: { fileCount: orderedFiles.length, unsupportedFiles: unsupported, outputChecksum },
+        event_type: 'customer_delivery_published',
+        status: 'fertig',
+        message: `PDF im Kundenkonto bereitgestellt. Prüfsumme: ${outputChecksum}`,
+        metadata: { deliveryId, fileCount: orderedFiles.length, unsupportedFiles: unsupported, outputChecksum },
         created_by: session?.user.id,
       });
       if (completionEventError) eventLogErrors.push(completionEventError.message);
@@ -834,7 +882,12 @@ export default function App() {
       setExportRuns(exportData || []);
     }
 
-    const resultMessage = result.canceled ? 'Export abgebrochen.' : `PDF gespeichert: ${result.filePath}`;
+    const localStatus = localResult.filePath
+      ? ` Lokale Kopie: ${localResult.filePath}`
+      : localSaveError
+        ? ` Lokale Kopie konnte nicht gespeichert werden: ${localSaveError}`
+        : ' Lokale Speicherung wurde übersprungen.';
+    const resultMessage = `PDF wurde im Kunden-Dashboard bereitgestellt.${localStatus}`;
     setStatusMessage(eventLogErrors.length
       ? `${resultMessage} Ereignisdetails konnten nicht vollständig gespeichert werden: ${eventLogErrors.join('; ')}`
       : resultMessage);
