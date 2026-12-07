@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
@@ -151,6 +152,7 @@ export default function App() {
         <OfflineBanner />
         <ToastProvider />
         <AppLayout />
+        <Analytics />
       </Router>
     </AuthProvider>
   );

@@ -20,6 +20,7 @@
     "@capacitor/core": "^6.2.0",
     "@capawesome/capacitor-file-picker": "^6.0.1",
     "@supabase/supabase-js": "^2.57.4",
+    "@vercel/analytics": "^2.0.1",
     "lucide-react": "^0.344.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
