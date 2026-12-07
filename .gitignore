@@ -56,7 +56,6 @@ local-backups/
 
 # Local tooling configuration
 .bolt/
-/Bueroklarnie Admin App/
 .vscode/*
 !.vscode/extensions.json
 .idea/

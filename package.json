@@ -8,7 +8,12 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "admin:install": "npm --prefix \"./Bueroklarnie Admin App\" install",
+    "admin:dev": "npm --prefix \"./Bueroklarnie Admin App\" run dev",
+    "admin:build": "npm --prefix \"./Bueroklarnie Admin App\" run build",
+    "admin:dist": "npm --prefix \"./Bueroklarnie Admin App\" run dist",
+    "admin:dist:linux": "npm --prefix \"./Bueroklarnie Admin App\" run dist:linux"
   },
   "dependencies": {
     "@capawesome/capacitor-file-picker": "^6.0.1",

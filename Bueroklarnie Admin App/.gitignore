@@ -1,0 +1,57 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-electron/
+release/
+out/
+coverage/
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Tool caches and generated metadata
+.vite/
+.cache/
+.turbo/
+*.tsbuildinfo
+
+# Logs and temporary files
+logs/
+*.log
+*.pid
+*.seed
+
+# Local credentials and signing keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+service-account*.json
+*-service-account.json
+secrets/
+credentials/
+
+# Local data and generated backups
+backup/
+backups/
+local-backups/
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+*.backup
+*.bknbak
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.fleet/
+.history/
