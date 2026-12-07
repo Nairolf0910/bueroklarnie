@@ -11,10 +11,20 @@ import {
   FileText,
   Upload,
   MessageCircle,
+  CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import type { Profile, ServiceRequest, UploadedFile, Note } from '../../types/database';
+import { CURRENT_AGB_VERSION } from '../../lib/legal';
+
+interface AgbAcceptanceRecord {
+  id: string;
+  customer_type: 'b2b' | 'b2c';
+  terms_version: string;
+  accepted_at: string;
+}
 
 const statusConfig: Record<string, { color: string; bgColor: string; label: string }> = {
   Eingegangen: { color: 'text-blue-700', bgColor: 'bg-blue-100', label: 'Eingegangen' },
@@ -30,6 +40,10 @@ export function AdminKundeDetail() {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [agbAcceptances, setAgbAcceptances] = useState<AgbAcceptanceRecord[]>([]);
+  const [agbLoadError, setAgbLoadError] = useState<string | null>(null);
+  const [customerTypeError, setCustomerTypeError] = useState<string | null>(null);
+  const [savingCustomerType, setSavingCustomerType] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -51,6 +65,15 @@ export function AdminKundeDetail() {
         return;
       }
       setProfile(profileData);
+
+      const { data: acceptanceData, error: acceptanceError } = await supabase
+        .from('agb_acceptances')
+        .select('id, customer_type, terms_version, accepted_at')
+        .eq('user_id', id)
+        .order('accepted_at', { ascending: false });
+
+      setAgbAcceptances(acceptanceData || []);
+      setAgbLoadError(acceptanceError ? 'AGB-Protokoll konnte nicht geladen werden.' : null);
 
       const { data: requestsData } = await supabase
         .from('service_requests')
@@ -79,6 +102,31 @@ export function AdminKundeDetail() {
     } catch (error) {
       console.error('Error loading profile:', error);
       setLoading(false);
+    }
+  };
+
+  const updateCustomerType = async (customerType: 'b2b' | 'b2c' | null) => {
+    if (!profile) return;
+    setSavingCustomerType(true);
+    setCustomerTypeError(null);
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ customer_type: customerType })
+        .eq('id', profile.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        setCustomerTypeError('Kundenart konnte nicht gespeichert werden.');
+      } else if (data) {
+        setProfile(data);
+      }
+    } catch {
+      setCustomerTypeError('Kundenart konnte nicht gespeichert werden.');
+    } finally {
+      setSavingCustomerType(false);
     }
   };
 
@@ -207,6 +255,69 @@ export function AdminKundeDetail() {
           </div>
         </div>
       </div>
+
+      <section className="rounded-xl border border-anthracite-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-dark-blue-900">Kundenart und AGB-Zustimmung</h2>
+        <div className="mt-4 grid gap-5 md:grid-cols-2">
+          <div>
+            <label htmlFor="customer-type" className="mb-1 block text-sm font-medium text-anthracite-700">
+              Kundenart
+            </label>
+            <select
+              id="customer-type"
+              value={profile.customer_type ?? ''}
+              disabled={savingCustomerType}
+              onChange={(event) => {
+                const value = event.target.value;
+                void updateCustomerType(value === 'b2b' || value === 'b2c' ? value : null);
+              }}
+              className="w-full rounded-lg border border-anthracite-300 px-3 py-2 text-sm text-dark-blue-900 focus:border-petrol-500 focus:outline-none focus:ring-2 focus:ring-petrol-200 disabled:opacity-60"
+            >
+              <option value="">Noch nicht zugeordnet</option>
+              <option value="b2b">Geschäftskunde (B2B)</option>
+              <option value="b2c">Verbraucher (B2C)</option>
+            </select>
+            {customerTypeError && (
+              <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4" /> {customerTypeError}
+              </p>
+            )}
+          </div>
+          <div>
+            <p className="text-sm font-medium text-anthracite-700">Akzeptanzstatus</p>
+            {agbLoadError ? (
+              <p role="alert" className="mt-2 text-sm text-red-700">{agbLoadError}</p>
+            ) : !profile.customer_type ? (
+              <p className="mt-2 text-sm text-anthracite-600">Die Kundenart muss zuerst zugeordnet werden.</p>
+            ) : (
+              (() => {
+                const acceptance = agbAcceptances.find((item) => item.customer_type === profile.customer_type);
+                if (!acceptance) {
+                  return <p className="mt-2 text-sm text-amber-700">Zustimmung steht noch aus.</p>;
+                }
+                const isCurrent = acceptance.terms_version === CURRENT_AGB_VERSION;
+                return (
+                  <p className={`mt-2 flex items-start gap-2 text-sm ${isCurrent ? 'text-green-700' : 'text-amber-700'}`}>
+                    {isCurrent ? <CheckCircle className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+                    <span>
+                      {isCurrent ? 'Aktuelle Version akzeptiert' : `Ältere Version ${acceptance.terms_version} akzeptiert`}
+                      {' · '}{new Date(acceptance.accepted_at).toLocaleString('de-DE')}
+                    </span>
+                  </p>
+                );
+              })()
+            )}
+            <a
+              href="/rechtliches/agb.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-sm text-petrol-700 underline hover:text-petrol-900"
+            >
+              AGB-Versionen ansehen
+            </a>
+          </div>
+        </div>
+      </section>
 
       {/* Requests */}
       <div className="bg-white rounded-xl border border-anthracite-200 overflow-hidden">

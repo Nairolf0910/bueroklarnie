@@ -27,6 +27,7 @@ const Contact          = lazy(() => import('./pages/Contact').then(m => ({ defau
 const FAQ              = lazy(() => import('./pages/FAQ').then(m => ({ default: m.FAQ })));
 const Impressum        = lazy(() => import('./pages/Impressum').then(m => ({ default: m.Impressum })));
 const Datenschutz      = lazy(() => import('./pages/Datenschutz').then(m => ({ default: m.Datenschutz })));
+const AgbAcceptance    = lazy(() => import('./pages/AgbAcceptance').then(m => ({ default: m.AgbAcceptance })));
 
 // Admin pages
 const AdminDashboard     = lazy(() => import('./admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -71,6 +72,7 @@ function AppLayout() {
       '/kontakt': { title: 'Kontakt | BüroKlarNie', description: 'Kontaktieren Sie BüroKlarNie für Fragen zu Ihrem Auftrag.' },
       '/impressum': { title: 'Impressum | BüroKlarNie', description: 'Rechtliche Anbieterinformationen zu BüroKlarNie.' },
       '/datenschutz': { title: 'Datenschutz | BüroKlarNie', description: 'Datenschutzhinweise und Informationen zur Datenverarbeitung.' },
+      '/agb-zustimmung': { title: 'AGB-Zustimmung | BüroKlarNie', description: 'Lesen und bestätigen Sie die für Ihren Vertrag geltenden AGB.' },
     };
 
     const meta = pageMeta[location.pathname] ?? {
@@ -107,6 +109,7 @@ function AppLayout() {
 
             {/* Protected user routes */}
             <Route element={<ProtectedRoute />}>
+              <Route path="/agb-zustimmung" element={<AgbAcceptance />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/upload" element={<Upload />} />
               <Route path="/requests" element={<Requests />} />

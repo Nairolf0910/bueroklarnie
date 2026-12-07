@@ -21,6 +21,11 @@ export function Footer() {
             <h3 className="text-lg font-semibold mb-4">Rechtliches</h3>
             <ul className="space-y-2">
               <li>
+                <a href="/rechtliches/agb.html" className="text-anthracite-300 hover:text-white text-sm transition-colors">
+                  AGB
+                </a>
+              </li>
+              <li>
                 <Link to="/impressum" className="text-anthracite-300 hover:text-white text-sm transition-colors">
                   Impressum
                 </Link>

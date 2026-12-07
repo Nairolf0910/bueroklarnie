@@ -231,11 +231,16 @@ export function Register() {
           <div className="mt-6">
             <div className="bg-anthracite-50 p-4 rounded-lg">
               <p className="text-xs text-anthracite-600 text-center">
-                Mit der Registrierung stimmen Sie unseren{' '}
+                Bitte lesen Sie unsere{' '}
+                <a href="/rechtliches/agb.html" className="text-petrol-600 hover:underline">
+                  AGB
+                </a>{' '}
+                und{' '}
                 <Link to="/datenschutz" className="text-petrol-600 hover:underline">
-                  Datenschutzbestimmungen
-                </Link>{' '}
-                zu.
+                  Datenschutzhinweise
+                </Link>
+                . Nach der Registrierung ordnen wir Ihre Kundenart zu; vor der ersten Nutzung müssen Sie
+                die passende AGB-Fassung ausdrücklich akzeptieren.
               </p>
             </div>
           </div>

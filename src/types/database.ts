@@ -9,6 +9,7 @@ export interface Profile {
   city?: string;
   avatar_url?: string;
   role: 'admin' | 'client' | 'user';
+  customer_type?: 'b2b' | 'b2c' | null;
   onboarding_completed?: boolean;
   terms_accepted_at?: string;
   email_confirmed?: boolean;
