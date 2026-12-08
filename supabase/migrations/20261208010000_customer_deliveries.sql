@@ -13,7 +13,7 @@ set public = false,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
-create table public.customer_deliveries (
+create table if not exists public.customer_deliveries (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id),
   export_run_id uuid references public.export_runs(id) on delete set null,
@@ -26,17 +26,19 @@ create table public.customer_deliveries (
   created_at timestamptz not null default now()
 );
 
-create index customer_deliveries_user_created_idx
+create index if not exists customer_deliveries_user_created_idx
   on public.customer_deliveries (user_id, created_at desc);
 
 alter table public.customer_deliveries enable row level security;
 
+drop policy if exists customer_deliveries_read_own_or_admin on public.customer_deliveries;
 create policy customer_deliveries_read_own_or_admin
   on public.customer_deliveries
   for select
   to authenticated
   using (user_id = auth.uid() or public.is_admin());
 
+drop policy if exists customer_deliveries_insert_admin on public.customer_deliveries;
 create policy customer_deliveries_insert_admin
   on public.customer_deliveries
   for insert
@@ -72,6 +74,7 @@ create policy customer_exports_delete_admin
   to authenticated
   using (bucket_id = 'customer-exports' and public.is_admin());
 
+drop policy if exists customer_exports_agb_acceptance_required on storage.objects;
 create policy customer_exports_agb_acceptance_required
   on storage.objects
   as restrictive
@@ -88,6 +91,7 @@ create policy customer_exports_agb_acceptance_required
     or public.has_current_agb_acceptance()
   );
 
+drop policy if exists customer_deliveries_agb_acceptance_required on public.customer_deliveries;
 create policy customer_deliveries_agb_acceptance_required
   on public.customer_deliveries
   as restrictive
