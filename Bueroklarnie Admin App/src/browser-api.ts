@@ -24,6 +24,7 @@ if (!window.adminApi) {
   Object.defineProperty(window, 'adminApi', {
     configurable: true,
     value: {
+      isDesktop: false,
       async saveFile({ name, base64 }: { name: string; base64: string }) {
         downloadBytes(name, toBlob(base64));
         return { canceled: false, filePath: name };

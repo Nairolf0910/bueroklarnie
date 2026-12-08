@@ -83,7 +83,9 @@ Die älteren Storage-Policies für `documents` und `admin-backups` werden wie ob
 
 ## OCR und E-Rechnungen
 
-- Website-Uploads von PDFs und Bildern starten OCR im Browser automatisch. Der erkannte Text wird als Beleg-Metadatum gespeichert; wenn OCR fehlschlägt, bleibt der Originalupload erhalten. Das Sprachmodell wird lokal im Browser verarbeitet, nicht der Beleg an einen OCR-Prüfdienst gesendet.
+- Website-Uploads von PDFs und Bildern starten OCR im Browser automatisch. Erkannte Rechnungsnummer, Belegdatum, Lieferant, Verwendungszweck sowie Netto-, Brutto- und Steuerwerte werden in noch leere Belegfelder übernommen; nachträgliche OCR in der Desktop-App macht dasselbe. Werte bitte prüfen, da die Texterkennung keine verlässliche Buchungsprüfung ersetzt. Wenn OCR fehlschlägt, bleibt der Originalupload erhalten.
+- Die PDF-Vorschau in der Desktop-App ist über ihre Titelleiste verschiebbar und in der Größe veränderbar, damit Beleg und Eingabefelder gleichzeitig sichtbar sein können.
+- Bei der ersten Desktop-App-Ausführung wird ein lokales Tresorpasswort eingerichtet und bei jedem Start abgefragt. Desktop-Exporte und aus Backups entpackte Dateien werden im Benutzerprofil verschlüsselt gespeichert; unter **Lokaler Tresor** können sie ausdrücklich entschlüsselt exportiert werden. Entschlüsselte Kopien außerhalb des Tresors sind nicht geschützt. Das Tresorpasswort kann nicht zurückgesetzt werden; ohne es sind die Tresordateien nicht wiederherstellbar. Browser-Downloads bleiben normale Browser-Downloads.
 - In der Desktop-App **E-Rechnung prüfen** bei PDF oder XML auswählen. Mustangproject läuft vollständig lokal mit der gebündelten Java-21-Laufzeit. PDFs werden auf eingebettete XML-Daten geprüft und diese können anschließend über **XML speichern** lokal exportiert werden.
 - Status, ermitteltes Profil und begrenzte Prüfausgabe werden in `uploaded_files` und `audit_logs` gespeichert. Der XML-Inhalt wird nicht zusätzlich in Supabase abgelegt.
 - Die Validierung ist eine technische Prüfung und keine steuerliche oder rechtliche Bestätigung.

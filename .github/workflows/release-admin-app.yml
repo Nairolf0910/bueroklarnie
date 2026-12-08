@@ -1,0 +1,59 @@
+name: Release Admin App
+
+on:
+  push:
+    tags:
+      - "admin-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+            command: dist:windows
+          - platform: linux
+            runner: ubuntu-latest
+            command: dist:linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "Bueroklarnie Admin App/package-lock.json"
+      - run: npm ci
+        working-directory: "Bueroklarnie Admin App"
+      - run: npm run ${{ matrix.command }}
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        working-directory: "Bueroklarnie Admin App"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-${{ matrix.platform }}
+          path: "Bueroklarnie Admin App/release/Bueroklarnie-Admin*"
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: admin-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" artifacts/* --title "$RELEASE_TAG" --generate-notes

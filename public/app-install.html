@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f3d56">
+  <title>BüroKlarNie Admin-App</title>
+  <style>
+    :root { font-family: Inter, "Segoe UI", sans-serif; color: #173740; background: #edf2f3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    main { width: min(680px, 100%); background: white; border: 1px solid #d7e0e2; border-radius: 16px; padding: clamp(24px, 5vw, 42px); box-shadow: 0 18px 50px #1737401a; }
+    h1 { margin: 0 0 10px; font-size: clamp(25px, 5vw, 34px); }
+    p { color: #5e747b; line-height: 1.6; }
+    .actions { display: grid; gap: 10px; margin: 24px 0; }
+    a { min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 9px; padding: 12px 16px; font-weight: 700; text-decoration: none; }
+    .primary { background: #28747d; color: white; }
+    .download { border: 1px solid #c5d3d5; color: #28525b; }
+    .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; }
+    .note { border-left: 3px solid #d8b962; background: #fff9e9; padding: 11px 13px; font-size: 13px; }
+    .step { margin-top: 21px; padding-top: 18px; border-top: 1px solid #e8eeee; }
+    @media (max-width: 480px) { body { padding: 12px; } main { padding: 22px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>BüroKlarNie Admin-App</h1>
+    <p id="intro">Starten Sie die installierte Desktop-App oder laden Sie das Installationspaket für Ihren Computer herunter.</p>
+    <div class="actions">
+      <a class="primary" id="launch-app" href="bueroklarnie-admin://">Installierte App öffnen</a>
+      <div class="downloads">
+        <a class="download" href="https://github.com/Nairolf0910/bueroklarnie/releases/latest/download/Bueroklarnie-Admin-Setup.exe">Windows installieren</a>
+        <a class="download" href="https://github.com/Nairolf0910/bueroklarnie/releases/latest/download/Bueroklarnie-Admin.AppImage">Linux (AppImage)</a>
+        <a class="download" href="https://github.com/Nairolf0910/bueroklarnie/releases/latest/download/Bueroklarnie-Admin.deb">Linux (Debian/Ubuntu)</a>
+      </div>
+    </div>
+    <p class="note">Falls die App noch nicht installiert ist: Paket herunterladen und im Betriebssystem öffnen. Node.js und npm müssen nicht separat installiert werden. Die App richtet beim ersten Start einen verschlüsselten lokalen Tresor ein. Falls Windows einen unbekannten Herausgeber meldet, nicht umgehen; wenden Sie sich an Ihre Administration.</p>
+    <section class="step">
+      <strong>Erste Einrichtung</strong>
+      <p>Beim ersten Start ein Tresorpasswort mit mindestens 12 Zeichen festlegen. Es wird bei jedem App-Start abgefragt. Danach mit dem persönlichen BüroKlarNie-Admin-Konto anmelden.</p>
+      <p class="note">Dateien, die in der Desktop-App gespeichert werden, liegen verschlüsselt im Tresor. Zum normalen Öffnen müssen Sie sie ausdrücklich entschlüsselt exportieren. Das Tresorpasswort kann nicht wiederhergestellt werden.</p>
+    </section>
+  </main>
+  <script>
+    const customerId = new URLSearchParams(location.search).get('customer');
+    if (customerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId)) {
+      document.getElementById('launch-app').href = `bueroklarnie-admin://customer/${customerId}`;
+      document.getElementById('intro').textContent = 'Öffnen Sie die installierte Admin-App direkt bei dieser Kundenakte oder laden Sie den passenden Installer herunter.';
+    }
+  </script>
+</body>
+</html>

@@ -25,6 +25,10 @@ Weitere Befehle:
 
 Die Admin-App wird beim normalen Website-Build ebenfalls als Web-App unter `/admin-app/` erzeugt und bereitgestellt.
 
+Für Mitarbeiter gibt es Windows- und Linux-Installer. Node.js und npm müssen auf den Mitarbeiterrechnern nicht installiert werden. Eine Veröffentlichung wird durch einen Tag wie `admin-v1.0.0` ausgelöst; der GitHub-Workflow baut die Pakete und hängt sie an ein Release. Die Website bietet die Installer unter **App öffnen / installieren** an.
+
+Vor der Verteilung an Mitarbeiter muss ein Windows-Code-Signaturzertifikat als Repository-Secret `WINDOWS_SIGNING_CERTIFICATE` (PFX-Datei oder sicherer Download-Link) und `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` eingerichtet werden. Ohne Zertifikat kann Windows den Herausgeber als unbekannt anzeigen; Mitarbeiter sollen solche Warnungen nicht umgehen.
+
 Die Admin-App-Konfiguration und Einrichtung stehen in [`Bueroklarnie Admin App/README.md`](./Bueroklarnie%20Admin%20App/README.md).
 
 ## Fehlende Unterlagen nachfordern

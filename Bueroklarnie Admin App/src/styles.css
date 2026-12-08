@@ -91,12 +91,13 @@ button { cursor: pointer; }
 .run-status.fertig { background: #e6f5ee; color: #247454; }
 .run-status.fehler { background: #fff0f0; color: #b42318; }
 .run-status.abgebrochen { background: #fff5df; color: #946700; }
-.preview-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(10, 29, 36, .72); display: grid; place-items: center; padding: 28px; }
-.preview-modal { width: min(1100px, 92vw); height: min(820px, 88vh); background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.32); display: grid; grid-template-rows: 64px 1fr; }
-.preview-modal header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #dfe6e7; }
+.preview-overlay { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.preview-modal { position: fixed; width: min(760px, calc(100vw - 24px)); height: min(760px, 78vh); min-width: 340px; min-height: 240px; resize: both; background: white; border: 1px solid #aebfc2; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.3); display: grid; grid-template-rows: 64px minmax(0, 1fr); pointer-events: auto; }
+.preview-modal header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #dfe6e7; cursor: grab; touch-action: none; user-select: none; }
+.preview-modal header:active { cursor: grabbing; }
 .preview-modal header button { width: 36px; height: 36px; border: 1px solid #ccd7d9; background: white; border-radius: 8px; display: grid; place-items: center; }
 .preview-modal header button svg { width: 18px; }
-.preview-body { display: grid; place-items: center; background: #dce5e7; overflow: hidden; }
+.preview-body { display: grid; place-items: center; background: #dce5e7; overflow: hidden; min-height: 0; }
 .preview-body iframe { width: 100%; height: 100%; border: 0; background: white; }
 .preview-body img { max-width: 96%; max-height: 96%; object-fit: contain; background: white; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
 .workspace-panel { max-width: 1050px; margin: 0 auto; }
@@ -137,6 +138,16 @@ button { cursor: pointer; }
 .backup-run-main small { margin-top: 3px; color: #74878c; }
 .backup-run-main .backup-error { color: #b42318; }
 .backup-run code { color: #60757b; font-size: 10px; }
+.vault-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.vault-actions button, .vault-file button { min-height: 36px; border: 1px solid #c5d3d5; border-radius: 7px; background: white; padding: 0 10px; color: #37565f; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; }
+.vault-actions button svg, .vault-file button svg { width: 15px; height: 15px; }
+.vault-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.vault-files { background: white; border: 1px solid #d7e0e2; border-radius: 10px; overflow: hidden; }
+.vault-file { min-height: 66px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid #edf1f2; }
+.vault-file:last-child { border-bottom: 0; }
+.vault-file strong, .vault-file small { display: block; overflow-wrap: anywhere; }
+.vault-file small { margin-top: 4px; color: #74878c; font-size: 11px; }
+.vault-file button { flex: 0 0 auto; }
 .spin { width: 18px; height: 18px; animation: spin 1s linear infinite; }
 .accounting-panel { max-width: 1280px; }
 .accounting-note { border-left: 3px solid #d8b962; background: #fff9e9; color: #705c28; padding: 10px 12px; margin: 12px 0; font-size: 12px; line-height: 1.5; }

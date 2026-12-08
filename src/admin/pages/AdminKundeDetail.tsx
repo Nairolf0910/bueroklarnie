@@ -325,11 +325,11 @@ export function AdminKundeDetail() {
                 Belegakte / Kunden-PDF
               </Link>
               <a
-                href={`bueroklarnie-admin://customer/${profile.id}`}
+                href={`/app-install.html?customer=${profile.id}`}
                 className="inline-flex items-center gap-2 rounded-lg border border-anthracite-300 px-3 py-2 text-sm font-medium text-anthracite-700 hover:bg-anthracite-50"
               >
                 <ExternalLink className="h-4 w-4" />
-                Desktop-App öffnen
+                App öffnen / installieren
               </a>
               <a
                 href={`/admin-app/?customer=${profile.id}`}

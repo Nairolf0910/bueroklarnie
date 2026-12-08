@@ -2,6 +2,8 @@
   "name": "bueroklarnie-admin-app",
   "version": "1.0.0",
   "description": "BüroKlarNie Desktop-Administration",
+  "homepage": "https://github.com/Nairolf0910/bueroklarnie",
+  "author": "BüroKlarNie <bueroklarnie@gmail.com>",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -14,6 +16,12 @@
     "dist:windows": "node scripts/prepare-mustang.mjs windows && npm run build && electron-builder --win"
   },
   "build": {
+    "appId": "de.bueroklarnie.admin",
+    "productName": "BüroKlarNie Admin",
+    "artifactName": "Bueroklarnie-Admin-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
     "protocols": [
       {
         "name": "BüroKlarNie Kundenakte",
@@ -28,14 +36,22 @@
       }
     ],
     "win": {
-      "target": ["nsis"]
+      "target": ["nsis"],
+      "artifactName": "Bueroklarnie-Admin-Setup.${ext}"
     },
     "linux": {
-      "target": ["AppImage"]
+      "target": ["AppImage", "deb"],
+      "artifactName": "Bueroklarnie-Admin.${ext}",
+      "category": "Office",
+      "maintainer": "BüroKlarNie <bueroklarnie@gmail.com>"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
     }
   },
   "keywords": [],
-  "author": "",
   "license": "ISC",
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs/promises');
 const os = require('os');
@@ -9,8 +10,111 @@ const execFileAsync = promisify(execFile);
 const MUSTANG_VERSION = '2.26.0';
 const MAX_EINVOICE_BYTES = 50 * 1024 * 1024;
 const CUSTOMER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const VAULT_MAGIC = Buffer.from('BKNV1');
+const VAULT_ITERATIONS = 310_000;
 let mainWindow = null;
 let pendingCustomerId = null;
+let rendererReady = false;
+let vaultKey = null;
+let vaultWriteQueue = Promise.resolve();
+
+function vaultConfigPath() {
+  return path.join(app.getPath('userData'), 'vault-config.json');
+}
+
+function vaultDirectory() {
+  return path.join(app.getPath('userData'), 'encrypted-vault');
+}
+
+function deriveVaultKey(password, salt) {
+  return crypto.pbkdf2Sync(password, salt, VAULT_ITERATIONS, 32, 'sha256');
+}
+
+function vaultVerifier(key) {
+  return crypto.createHmac('sha256', key).update('Bueroklarnie local vault verifier v1').digest();
+}
+
+function requireVaultKey() {
+  if (!vaultKey) throw new Error('Der lokale Tresor ist gesperrt. Bitte App neu starten und entsperren.');
+  return vaultKey;
+}
+
+function encryptVaultBytes(value) {
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const key = crypto.createHmac('sha256', requireVaultKey()).update(salt).digest();
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(value), cipher.final()]);
+  return Buffer.concat([VAULT_MAGIC, salt, iv, cipher.getAuthTag(), encrypted]);
+}
+
+function decryptVaultBytes(value) {
+  if (value.length < 50 || !value.subarray(0, 5).equals(VAULT_MAGIC)) {
+    throw new Error('Die Tresordatei ist beschädigt oder hat ein unbekanntes Format.');
+  }
+  const salt = value.subarray(5, 21);
+  const iv = value.subarray(21, 33);
+  const tag = value.subarray(33, 49);
+  const key = crypto.createHmac('sha256', requireVaultKey()).update(salt).digest();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(value.subarray(49)), decipher.final()]);
+}
+
+async function readVaultManifest() {
+  const manifestPath = path.join(vaultDirectory(), 'manifest.bknvault');
+  try {
+    const encrypted = await fs.readFile(manifestPath);
+    const manifest = JSON.parse(decryptVaultBytes(encrypted).toString('utf8'));
+    if (!Array.isArray(manifest)) throw new Error('Das Tresorverzeichnis ist ungültig.');
+    return manifest;
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function writeVaultManifest(manifest) {
+  const target = path.join(vaultDirectory(), 'manifest.bknvault');
+  const temporary = `${target}.${crypto.randomUUID()}.tmp`;
+  await fs.writeFile(temporary, encryptVaultBytes(Buffer.from(JSON.stringify(manifest))), { mode: 0o600 });
+  await fs.rename(temporary, target);
+}
+
+function serializeVaultWrite(operation) {
+  const task = vaultWriteQueue.then(operation);
+  vaultWriteQueue = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+async function saveToVault(name, content) {
+  const safeName = path.basename(name)
+    .replace(/[<>:"/\\|?*]/g, '_')
+    .split('')
+    .filter((character) => character.charCodeAt(0) >= 32)
+    .join('')
+    .trim();
+  if (!safeName) throw new Error('Der Dateiname für den Tresor ist ungültig.');
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  if (!bytes.length) throw new Error('Leere Dateien können nicht im Tresor gespeichert werden.');
+
+  return serializeVaultWrite(async () => {
+    const directory = vaultDirectory();
+    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+    const id = crypto.randomUUID();
+    const filePath = path.join(directory, `${id}.bknvault`);
+    const manifest = await readVaultManifest();
+    await fs.writeFile(filePath, encryptVaultBytes(bytes), { flag: 'wx', mode: 0o600 });
+    try {
+      manifest.push({ id, name: safeName, createdAt: new Date().toISOString() });
+      await writeVaultManifest(manifest);
+    } catch (error) {
+      await fs.rm(filePath, { force: true });
+      throw error;
+    }
+    return { id, name: safeName, filePath };
+  });
+}
 
 function customerIdFromUrl(value) {
   try {
@@ -24,7 +128,7 @@ function customerIdFromUrl(value) {
 }
 
 function deliverPendingCustomerId() {
-  if (!pendingCustomerId || !mainWindow || mainWindow.webContents.isLoading()) return;
+  if (!pendingCustomerId || !rendererReady || !mainWindow || mainWindow.webContents.isLoading()) return;
   mainWindow.webContents.send('open-customer', pendingCustomerId);
   pendingCustomerId = null;
 }
@@ -33,9 +137,7 @@ function handleDeepLink(value) {
   const customerId = customerIdFromUrl(value);
   if (!customerId) return;
   pendingCustomerId = customerId;
-  if (mainWindow && !mainWindow.webContents.isLoading()) {
-    deliverPendingCustomerId();
-  }
+  deliverPendingCustomerId();
   mainWindow?.focus();
 }
 
@@ -48,12 +150,14 @@ function createWindow() {
     title: 'BüroKlarNie Admin',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      partition: 'bueroklarnie-admin-session',
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
 
-  mainWindow.webContents.on('did-finish-load', deliverPendingCustomerId);
+  rendererReady = false;
+  mainWindow.webContents.on('did-start-loading', () => { rendererReady = false; });
   mainWindow.on('closed', () => { mainWindow = null; });
   if (!app.isPackaged) {
     mainWindow.loadURL('http://127.0.0.1:5173');
@@ -80,9 +184,9 @@ if (!app.requestSingleInstanceLock()) {
       app.setAsDefaultProtocolClient('bueroklarnie-admin');
     } else {
       app.setAsDefaultProtocolClient('bueroklarnie-admin', process.execPath, [path.resolve(process.argv[1])]);
-      const deepLink = process.argv.find((argument) => argument.startsWith('bueroklarnie-admin://'));
-      if (deepLink) handleDeepLink(deepLink);
     }
+    const deepLink = process.argv.find((argument) => argument.startsWith('bueroklarnie-admin://'));
+    if (deepLink) handleDeepLink(deepLink);
     createWindow();
   });
 }
@@ -93,26 +197,99 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-ipcMain.handle('save-file', async (_event, { name, base64 }) => {
-  const extension = path.extname(name).replace('.', '').toLowerCase();
-  const filter = extension === 'pdf'
-    ? { name: 'PDF', extensions: ['pdf'] }
-    : extension === 'xml'
-      ? { name: 'E-Rechnung XML', extensions: ['xml'] }
-      : extension === 'xlsx'
-        ? { name: 'Excel-Arbeitsmappe', extensions: ['xlsx'] }
-        : extension === 'bknbak'
-          ? { name: 'Verschlüsseltes Backup', extensions: ['bknbak'] }
-          : { name: 'Alle Dateien', extensions: ['*'] };
-  const result = await dialog.showSaveDialog({
-    title: 'Datei speichern',
-    defaultPath: name,
-    filters: [filter, { name: 'Alle Dateien', extensions: ['*'] }],
-  });
+ipcMain.handle('vault-status', async () => {
+  try {
+    await fs.access(vaultConfigPath());
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+});
 
+ipcMain.handle('vault-setup', async (_event, password) => {
+  if (typeof password !== 'string' || password.length < 12) {
+    throw new Error('Das Tresorpasswort muss mindestens 12 Zeichen lang sein.');
+  }
+  const configPath = vaultConfigPath();
+  try {
+    await fs.access(configPath);
+    throw new Error('Der Tresor wurde bereits eingerichtet. Bitte entsperren Sie ihn.');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const salt = crypto.randomBytes(16);
+  const key = deriveVaultKey(password, salt);
+  const config = {
+    version: 1,
+    salt: salt.toString('base64'),
+    verifier: vaultVerifier(key).toString('base64'),
+  };
+  await fs.mkdir(app.getPath('userData'), { recursive: true });
+  await fs.mkdir(vaultDirectory(), { recursive: true, mode: 0o700 });
+  await fs.writeFile(configPath, JSON.stringify(config), { flag: 'wx', mode: 0o600 });
+  vaultKey = key;
+  return true;
+});
+
+ipcMain.handle('vault-unlock', async (_event, password) => {
+  if (typeof password !== 'string' || !password) throw new Error('Bitte geben Sie das Tresorpasswort ein.');
+  const config = JSON.parse(await fs.readFile(vaultConfigPath(), 'utf8'));
+  if (config.version !== 1) throw new Error('Die lokale Tresorkonfiguration wird nicht unterstützt.');
+  const salt = Buffer.from(config.salt, 'base64');
+  const expected = Buffer.from(config.verifier, 'base64');
+  if (salt.length !== 16 || expected.length !== 32) throw new Error('Die lokale Tresorkonfiguration ist beschädigt.');
+  const key = deriveVaultKey(password, salt);
+  if (!crypto.timingSafeEqual(vaultVerifier(key), expected)) {
+    key.fill(0);
+    throw new Error('Das Tresorpasswort ist falsch.');
+  }
+  vaultKey?.fill(0);
+  vaultKey = key;
+  return true;
+});
+
+ipcMain.handle('vault-list', async () => {
+  const manifest = await readVaultManifest();
+  return manifest.map(({ id, name, createdAt }) => ({ id, name, createdAt }));
+});
+
+ipcMain.handle('vault-export-file', async (_event, id) => {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+    throw new Error('Die Tresordatei ist ungültig.');
+  }
+  const manifest = await readVaultManifest();
+  const entry = manifest.find((item) => item.id === id);
+  if (!entry) throw new Error('Die Datei wurde im Tresor nicht gefunden.');
+  const encrypted = await fs.readFile(path.join(vaultDirectory(), `${id}.bknvault`));
+  const content = decryptVaultBytes(encrypted);
+  const extension = path.extname(entry.name).slice(1) || '*';
+  const result = await dialog.showSaveDialog({
+    title: 'Datei entschlüsselt exportieren',
+    defaultPath: entry.name,
+    filters: [{ name: 'Datei', extensions: [extension] }, { name: 'Alle Dateien', extensions: ['*'] }],
+  });
   if (result.canceled || !result.filePath) return { canceled: true };
-  await fs.writeFile(result.filePath, Buffer.from(base64, 'base64'));
+  await fs.writeFile(result.filePath, content);
   return { canceled: false, filePath: result.filePath };
+});
+
+ipcMain.on('renderer-ready', (event) => {
+  if (event.sender !== mainWindow?.webContents) return;
+  rendererReady = true;
+  deliverPendingCustomerId();
+});
+
+ipcMain.handle('save-file', async (_event, { name, base64 }) => {
+  if (typeof name !== 'string' || typeof base64 !== 'string') {
+    throw new Error('Datei oder Dateiname fehlt.');
+  }
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64)) {
+    throw new Error('Der Dateiinhalt ist ungültig.');
+  }
+  const saved = await saveToVault(name, Buffer.from(base64, 'base64'));
+  return { canceled: false, filePath: `Lokaler Tresor / ${saved.name}` };
 });
 
 ipcMain.handle('open-backup', async () => {
@@ -229,14 +406,23 @@ ipcMain.handle('choose-folder', async () => {
   return result.filePaths[0];
 });
 
-ipcMain.handle('write-files', async (_event, { folder, files }) => {
-  await fs.mkdir(folder, { recursive: true });
+ipcMain.handle('write-files', async (_event, { files }) => {
+  if (!Array.isArray(files)) throw new Error('Die Dateiliste ist ungültig.');
   const written = [];
   for (const file of files) {
-    const safeName = file.name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
-    const target = path.join(folder, safeName);
-    await fs.writeFile(target, Buffer.from(file.base64, 'base64'));
-    written.push(target);
+    if (typeof file.name !== 'string' || typeof file.base64 !== 'string') {
+      throw new Error('Eine Tresordatei enthält ungültige Daten.');
+    }
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.base64)) {
+      throw new Error(`Der Dateiinhalt von "${file.name}" ist ungültig.`);
+    }
+    const saved = await saveToVault(file.name, Buffer.from(file.base64, 'base64'));
+    written.push(saved.name);
   }
   return written;
+});
+
+app.on('before-quit', () => {
+  vaultKey?.fill(0);
+  vaultKey = null;
 });

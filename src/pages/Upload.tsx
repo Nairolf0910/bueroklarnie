@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { calculateFileSha256 } from '../lib/fileIntegrity';
 import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';
+import { extractInvoiceFields } from '../lib/invoiceFieldExtraction';
 import type { PickedFile } from '@capawesome/capacitor-file-picker';
 
 interface FileWithProgress {
@@ -253,12 +254,22 @@ export function Upload() {
           ocr_status?: 'fertig' | 'fehler';
           ocr_language?: string;
           ocr_processed_at?: string;
+          invoice_number?: string;
+          document_date?: string;
+          vendor_name?: string;
+          purpose?: string;
+          gross_amount?: number;
+          net_amount?: number;
+          tax_amount?: number;
+          tax_rate?: number;
         } = {};
         if (supportsInvoiceOcr(fileItem.file)) {
           updateFile(i, { phase: 'ocr' });
           try {
+            const ocrText = await recognizeInvoiceText(fileItem.file);
             ocrMetadata = {
-              ocr_text: await recognizeInvoiceText(fileItem.file),
+              ...extractInvoiceFields(ocrText),
+              ocr_text: ocrText,
               ocr_status: 'fertig',
               ocr_language: 'deu',
               ocr_processed_at: new Date().toISOString(),

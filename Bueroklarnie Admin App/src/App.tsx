@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import JSZip from 'jszip';
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Profile, ServiceRequest, UploadedFile } from './types';
 import { supabase } from './lib/supabase';
+import { extractInvoiceFields, onlyFillMissingInvoiceFields } from '../../src/lib/invoiceFieldExtraction';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -31,7 +32,7 @@ const BACKUP_TABLES = [
   'audit_logs',
 ];
 
-type AppView = 'files' | 'accounting' | 'training' | 'backups';
+type AppView = 'files' | 'accounting' | 'training' | 'backups' | 'vault';
 
 interface BackupRun {
   id: string;
@@ -43,6 +44,12 @@ interface BackupRun {
   checksum: string | null;
   created_at: string;
   error_message: string | null;
+}
+
+interface VaultFile {
+  id: string;
+  name: string;
+  createdAt: string;
 }
 
 interface EInvoiceValidationResult {
@@ -160,11 +167,15 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState('');
   const [activeView, setActiveView] = useState<AppView>('files');
   const [backupRuns, setBackupRuns] = useState<BackupRun[]>([]);
+  const [vaultFiles, setVaultFiles] = useState<VaultFile[]>([]);
+  const [vaultLoading, setVaultLoading] = useState(false);
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspaceMembers, setWorkspaceMembers] = useState<Profile[]>([]);
   const [previewFile, setPreviewFile] = useState<UploadedFile | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewPosition, setPreviewPosition] = useState({ x: 40, y: 60 });
+  const previewDragOffset = useRef<{ x: number; y: number } | null>(null);
   const [eInvoiceResult, setEInvoiceResult] = useState<EInvoiceValidationResult | null>(null);
   const [exportOrder, setExportOrder] = useState<string[]>([]);
   const [exportRuns, setExportRuns] = useState<Array<{ id: string; status: string; file_name: string | null; file_count: number; started_at: string }>>([]);
@@ -396,8 +407,31 @@ export default function App() {
     return data.signedUrl;
   };
 
+  const loadVaultFiles = async () => {
+    setVaultLoading(true);
+    try {
+      setVaultFiles(await window.adminApi.listVaultFiles());
+    } catch (error) {
+      setStatusMessage(`Tresor konnte nicht geladen werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
+    } finally {
+      setVaultLoading(false);
+    }
+  };
+
+  const exportVaultFile = async (id: string) => {
+    try {
+      const result = await window.adminApi.exportVaultFile(id);
+      setStatusMessage(result.canceled
+        ? 'Entschlüsselter Export abgebrochen.'
+        : `Datei entschlüsselt exportiert: ${result.filePath}`);
+    } catch (error) {
+      setStatusMessage(`Tresor-Export fehlgeschlagen: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
+    }
+  };
+
   const openPreview = async (file: UploadedFile) => {
     setPreviewLoading(true);
+    setPreviewPosition({ x: Math.max(12, window.innerWidth - 780), y: 60 });
     try {
       const url = await getSignedUrl(file);
       setPreviewUrl(url);
@@ -411,68 +445,103 @@ export default function App() {
 
   const runOcr = async (file: UploadedFile) => {
     setStatusMessage(`OCR wird gestartet: ${file.file_name}`);
-    await supabase.from('uploaded_files').update({
+    const { error: startError } = await supabase.from('uploaded_files').update({
       ocr_status: 'laufend',
       ocr_language: 'deu',
     }).eq('id', file.id);
+    if (startError) {
+      setStatusMessage(`OCR konnte nicht gestartet werden: ${startError.message}`);
+      return;
+    }
     setFiles((current) => current.map((item) => item.id === file.id
       ? { ...item, ocr_status: 'laufend', ocr_language: 'deu' }
       : item));
 
+    let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
     try {
       const signedUrl = await getSignedUrl(file);
       const response = await fetch(signedUrl);
+      if (!response.ok) throw new Error(`Beleg konnte nicht geladen werden (HTTP ${response.status}).`);
       const bytes = new Uint8Array(await response.arrayBuffer());
       let text = '';
-      const worker = await createWorker('deu');
 
       const isPdf = (file.file_type || response.headers.get('content-type') || '').includes('pdf')
         || file.file_name.toLowerCase().endsWith('.pdf');
 
       if (isPdf) {
-        const pdf = await getDocument({ data: bytes.slice().buffer }).promise;
-        const pageLimit = Math.min(pdf.numPages, 10);
-        for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber++) {
-          setStatusMessage(`OCR Seite ${pageNumber}/${pageLimit}: ${file.file_name}`);
-          const page = await pdf.getPage(pageNumber);
-          const viewport = page.getViewport({ scale: 1.5 });
-          const canvas = document.createElement('canvas');
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('Canvas konnte nicht erstellt werden.');
-          await page.render({ canvasContext: context, canvas, viewport }).promise;
-          const result = await worker.recognize(canvas);
-          text += `\n\n[Seite ${pageNumber}]\n${result.data.text}`;
+        const loadingTask = getDocument({ data: bytes.slice().buffer });
+        const pdf = await loadingTask.promise;
+        try {
+          const pageLimit = Math.min(pdf.numPages, 10);
+          for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber++) {
+            setStatusMessage(`OCR Seite ${pageNumber}/${pageLimit}: ${file.file_name}`);
+            const page = await pdf.getPage(pageNumber);
+            const content = await page.getTextContent();
+            const nativeText = content.items
+              .map((item) => ('str' in item ? item.str : ''))
+              .join(' ')
+              .trim();
+            if (nativeText.length >= 24) {
+              text += `\n\n[Seite ${pageNumber}]\n${nativeText}`;
+              continue;
+            }
+
+            worker ??= await createWorker('deu');
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Canvas konnte nicht erstellt werden.');
+            await page.render({ canvasContext: context, canvas, viewport }).promise;
+            const result = await worker.recognize(canvas);
+            text += `\n\n[Seite ${pageNumber}]\n${result.data.text}`;
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          if (pageLimit < pdf.numPages) {
+            text += `\n\n[Hinweis: Verarbeitung auf die ersten ${pageLimit} Seiten begrenzt.]`;
+          }
+        } finally {
+          await loadingTask.destroy();
         }
       } else {
+        worker = await createWorker('deu');
         const mime = file.file_type || response.headers.get('content-type') || 'application/octet-stream';
         const blob = new Blob([bytes], { type: mime });
         const result = await worker.recognize(blob);
         text = result.data.text;
       }
 
-      await worker.terminate();
+      const extractedFields = onlyFillMissingInvoiceFields(file, extractInvoiceFields(text));
       const patch = {
         ocr_text: text.trim(),
         ocr_status: 'fertig',
         ocr_language: 'deu',
         ocr_processed_at: new Date().toISOString(),
+        ...extractedFields,
       } satisfies Partial<UploadedFile>;
-      await supabase.from('uploaded_files').update(patch).eq('id', file.id);
+      const { error: saveError } = await supabase.from('uploaded_files').update(patch).eq('id', file.id);
+      if (saveError) throw new Error(`OCR-Ergebnis konnte nicht gespeichert werden: ${saveError.message}`);
       setFiles((current) => current.map((item) => item.id === file.id ? { ...item, ...patch } : item));
       setStatusMessage(`OCR abgeschlossen: ${file.file_name}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'OCR fehlgeschlagen';
-      await supabase.from('uploaded_files').update({
+      const { error: saveError } = await supabase.from('uploaded_files').update({
         ocr_status: 'fehler',
         ocr_text: message,
         ocr_processed_at: new Date().toISOString(),
       }).eq('id', file.id);
+      if (saveError) {
+        setStatusMessage(`OCR fehlgeschlagen: ${message}. Fehlerstatus konnte nicht gespeichert werden: ${saveError.message}`);
+        return;
+      }
       setFiles((current) => current.map((item) => item.id === file.id
         ? { ...item, ocr_status: 'fehler', ocr_text: message }
         : item));
       setStatusMessage(`OCR fehlgeschlagen: ${message}`);
+    } finally {
+      await worker?.terminate();
     }
   };
 
@@ -594,8 +663,6 @@ export default function App() {
 
   const downloadOriginals = async () => {
     if (!filteredFiles.length) return;
-    const folder = await window.adminApi.chooseFolder();
-    if (!folder) return;
     const adminUserId = session?.user.id;
     if (!adminUserId || !selectedCustomerId) {
       setStatusMessage('Export nicht gestartet: Admin-Sitzung oder Kundenauswahl fehlt.');
@@ -663,7 +730,7 @@ export default function App() {
       return;
     }
     try {
-      await window.adminApi.writeFiles({ folder, files: payload });
+      await window.adminApi.writeFiles({ folder: null, files: payload });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unbekannter Fehler beim Speichern.';
       await supabase.from('export_runs').update({
@@ -689,7 +756,10 @@ export default function App() {
       setStatusMessage(`Dateien gespeichert, aber der Exportstatus konnte nicht aktualisiert werden: ${completionError.message}`);
       return;
     }
-    setStatusMessage(`${payload.length} Originaldateien gespeichert${failedFileNames.length ? `; ${failedFileNames.length} Datei(en) fehlgeschlagen` : ''}.`);
+    const storageMessage = window.adminApi.isDesktop
+      ? 'im verschlüsselten Tresor gespeichert'
+      : 'als Browser-Downloads bereitgestellt';
+    setStatusMessage(`${payload.length} Originaldateien ${storageMessage}${failedFileNames.length ? `; ${failedFileNames.length} Datei(en) fehlgeschlagen` : ''}.`);
   };
 
   const createOrderedPdf = async () => {
@@ -1051,8 +1121,6 @@ export default function App() {
     const archive = await JSZip.loadAsync(zipBytes);
     const manifestFile = archive.file('manifest.json');
     if (!manifestFile) throw new Error('Das Backup enthält kein Manifest.');
-    const folder = await window.adminApi.chooseFolder();
-    if (!folder) return;
     const filesToWrite: Array<{ name: string; base64: string }> = [];
     for (const [name, entry] of Object.entries(archive.files)) {
       if (entry.dir) continue;
@@ -1062,8 +1130,11 @@ export default function App() {
         base64: bytesToBase64(bytes),
       });
     }
-    await window.adminApi.writeFiles({ folder, files: filesToWrite });
-    setStatusMessage(`${filesToWrite.length} Backupdateien entschlüsselt entpackt. Die Datenbankdateien liegen als JSON vor; ein automatisches Einspielen erfolgt nicht.`);
+    await window.adminApi.writeFiles({ folder: null, files: filesToWrite });
+    const storageMessage = window.adminApi.isDesktop
+      ? 'entschlüsselt und erneut im lokalen Tresor abgelegt'
+      : 'entschlüsselt und als Browser-Downloads bereitgestellt';
+    setStatusMessage(`${filesToWrite.length} Backupdateien wurden ${storageMessage}. Die Datenbankdateien liegen als JSON vor; ein automatisches Einspielen erfolgt nicht.`);
   };
 
   const trainingSteps = [
@@ -1103,6 +1174,14 @@ export default function App() {
           <button className={activeView === 'accounting' ? 'side-action active' : 'side-action'} onClick={() => setActiveView('accounting')}><FileSpreadsheet /> Buchhaltung & GuV</button>
           <button className={activeView === 'training' ? 'side-action active' : 'side-action'} onClick={() => setActiveView('training')}><GraduationCap /> Schulung</button>
           <button className={activeView === 'backups' ? 'side-action active' : 'side-action'} onClick={() => setActiveView('backups')}><ShieldCheck /> Backups</button>
+          {window.adminApi.isDesktop && (
+            <button
+              className={activeView === 'vault' ? 'side-action active' : 'side-action'}
+              onClick={() => { setActiveView('vault'); void loadVaultFiles(); }}
+            >
+              <LockKeyhole /> Lokaler Tresor
+            </button>
+          )}
         </div>
         {(activeView === 'files' || activeView === 'accounting') && (
           <>
@@ -1127,6 +1206,8 @@ export default function App() {
       <main className="content">
         {activeView === 'training' ? (
           <AdminTrainingPanel userId={session.user.id} />
+        ) : activeView === 'vault' ? (
+          <LocalVaultPanel files={vaultFiles} loading={vaultLoading} onRefresh={loadVaultFiles} onExport={exportVaultFile} />
         ) : activeView === 'backups' ? (
           <BackupPanel
             workspaceId={workspaceId}
@@ -1156,7 +1237,9 @@ export default function App() {
                 <p>{selectedCustomer.company_name || selectedCustomer.email}</p>
               </div>
               <div className="actions">
-                <button onClick={downloadOriginals} disabled={!filteredFiles.length}><FolderDown /> Originale speichern</button>
+                <button onClick={downloadOriginals} disabled={!filteredFiles.length}>
+                  <FolderDown /> {window.adminApi.isDesktop ? 'Originale im Tresor speichern' : 'Originale herunterladen'}
+                </button>
                 <button className="primary" onClick={createOrderedPdf} disabled={!filteredFiles.length}><Download /> Geordnete PDF erstellen</button>
               </div>
             </header>
@@ -1222,14 +1305,51 @@ export default function App() {
         )}
       </main>
       {previewFile && (
-        <div className="preview-overlay" role="dialog" aria-modal="true" aria-label={`Vorschau ${previewFile.file_name}`}>
-          <div className="preview-modal">
-            <header>
+        <div className="preview-overlay">
+          <section
+            className="preview-modal"
+            role="dialog"
+            aria-modal="false"
+            aria-label={`Vorschau ${previewFile.file_name}`}
+            style={{ left: previewPosition.x, top: previewPosition.y }}
+          >
+            <header
+              onPointerDown={(event) => {
+                if (event.target instanceof HTMLElement && event.target.closest('button')) return;
+                previewDragOffset.current = {
+                  x: event.clientX - previewPosition.x,
+                  y: event.clientY - previewPosition.y,
+                };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (!previewDragOffset.current) return;
+                setPreviewPosition({
+                  x: Math.min(
+                    Math.max(0, event.clientX - previewDragOffset.current.x),
+                    Math.max(0, window.innerWidth - 360),
+                  ),
+                  y: Math.min(
+                    Math.max(0, event.clientY - previewDragOffset.current.y),
+                    Math.max(0, window.innerHeight - 120),
+                  ),
+                });
+              }}
+              onPointerUp={() => { previewDragOffset.current = null; }}
+              onPointerCancel={() => { previewDragOffset.current = null; }}
+            >
               <div>
                 <p className="eyebrow">Dokumentvorschau</p>
                 <strong>{previewFile.file_name}</strong>
               </div>
-              <button type="button" onClick={() => { setPreviewFile(null); setPreviewUrl(''); }} aria-label="Vorschau schließen"><X /></button>
+              <button
+                type="button"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => { setPreviewFile(null); setPreviewUrl(''); }}
+                aria-label="Vorschau schließen"
+              >
+                <X />
+              </button>
             </header>
             <div className="preview-body">
               {previewLoading ? (
@@ -1243,10 +1363,61 @@ export default function App() {
                 <p>Die Vorschau konnte nicht geladen werden.</p>
               )}
             </div>
-          </div>
+          </section>
         </div>
       )}
     </div>
+  );
+}
+
+function LocalVaultPanel({
+  files,
+  loading,
+  onRefresh,
+  onExport,
+}: {
+  files: VaultFile[];
+  loading: boolean;
+  onRefresh: () => Promise<void>;
+  onExport: (id: string) => Promise<void>;
+}) {
+  return (
+    <section className="workspace-panel">
+      <h1>Lokaler Tresor</h1>
+      <p className="panel-intro">
+        In der Desktop-App gespeicherte PDFs, Tabellen, XML-Dateien und Backups liegen hier verschlüsselt.
+        Zum Verwenden können Sie eine Datei ausdrücklich entschlüsselt exportieren.
+      </p>
+      <p className="accounting-note">
+        Entschlüsselte Exporte außerhalb dieses Tresors sind nicht mehr durch das Tresorpasswort geschützt.
+        Bewahren Sie sie nur in einem geschützten Ordner auf.
+      </p>
+      <div className="vault-actions">
+        <button type="button" onClick={() => void onRefresh()} disabled={loading}>
+          {loading ? <Loader2 className="spin" /> : <DatabaseBackup />}
+          Tresor aktualisieren
+        </button>
+      </div>
+      {loading ? (
+        <div className="table-empty"><Loader2 className="spin" /> Tresor wird geladen...</div>
+      ) : files.length ? (
+        <div className="vault-files">
+          {files.map((file) => (
+            <article key={file.id} className="vault-file">
+              <div>
+                <strong>{file.name}</strong>
+                <small>Gespeichert: {new Date(file.createdAt).toLocaleString('de-DE')}</small>
+              </div>
+              <button type="button" onClick={() => void onExport(file.id)}>
+                <Download /> Entschlüsselt exportieren
+              </button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="table-empty">Im Tresor sind noch keine Dateien gespeichert.</div>
+      )}
+    </section>
   );
 }
 
@@ -1290,6 +1461,28 @@ function FileEditor({
   const [documentStatus, setDocumentStatus] = useState(file.document_status || 'offen');
   const [reviewNotes, setReviewNotes] = useState(file.review_notes || '');
   const [verified, setVerified] = useState(Boolean(file.is_verified));
+
+  useEffect(() => {
+    setPurpose((current) => current || file.purpose || file.description || '');
+    setDocumentDate((current) => current || file.document_date || '');
+    setAmount((current) => current || file.gross_amount?.toString() || '');
+    setNetAmount((current) => current || file.net_amount?.toString() || '');
+    setTaxAmount((current) => current || file.tax_amount?.toString() || '');
+    setTaxRate((current) => current || file.tax_rate?.toString() || '');
+    setRecipient((current) => current || file.vendor_name || '');
+    setInvoiceNumber((current) => current || file.invoice_number || '');
+  }, [
+    file.description,
+    file.document_date,
+    file.gross_amount,
+    file.invoice_number,
+    file.net_amount,
+    file.ocr_processed_at,
+    file.purpose,
+    file.tax_amount,
+    file.tax_rate,
+    file.vendor_name,
+  ]);
   const eInvoiceStatusLabels: Record<NonNullable<UploadedFile['e_invoice_status']>, string> = {
     offen: 'Offen',
     laufend: 'Prüfung läuft',
