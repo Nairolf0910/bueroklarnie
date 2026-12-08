@@ -31,6 +31,22 @@ export interface ServiceRequest {
   updated_at: string;
 }
 
+export interface RequestDocumentRequest {
+  id: string;
+  request_id: string;
+  title: string;
+  instructions: string | null;
+  due_date: string | null;
+  status: 'offen' | 'eingereicht' | 'akzeptiert' | 'erneut_einreichen';
+  submitted_file_id: string | null;
+  created_by: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Note {
   id: string;
   request_id: string;

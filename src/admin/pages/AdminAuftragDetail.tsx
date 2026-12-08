@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import type { ServiceRequest, UploadedFile, Profile } from '../../types/database';
+import type { RequestDocumentRequest, ServiceRequest, UploadedFile, Profile } from '../../types/database';
 
 const statusConfig: Record<string, { color: string; bgColor: string; icon: React.ReactNode; label: string }> = {
   Eingegangen: { color: 'text-blue-700', bgColor: 'bg-blue-100', icon: <Clock className="w-5 h-5" />, label: 'Eingegangen' },
@@ -56,6 +56,7 @@ export function AdminAuftragDetail() {
   const [request, setRequest] = useState<ServiceRequest | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [documentRequests, setDocumentRequests] = useState<RequestDocumentRequest[]>([]);
   const [messages, setMessages] = useState<RequestMessage[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -69,6 +70,12 @@ export function AdminAuftragDetail() {
   const [activeTab, setActiveTab] = useState<'messages' | 'events'>('messages');
   const [editingFileId, setEditingFileId] = useState<string | null>(null);
   const [fileActionError, setFileActionError] = useState('');
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [documentInstructions, setDocumentInstructions] = useState('');
+  const [documentDueDate, setDocumentDueDate] = useState('');
+  const [documentRequestError, setDocumentRequestError] = useState('');
+  const [savingDocumentRequest, setSavingDocumentRequest] = useState(false);
+  const [documentReviewNotes, setDocumentReviewNotes] = useState<Record<string, string>>({});
 
   const categories = [
     { value: 'Rechnung', label: 'Rechnung' },
@@ -131,10 +138,97 @@ export function AdminAuftragDetail() {
         .order('created_at', { ascending: true });
       setEvents(eventsData || []);
 
+      const { data: documentRequestsData, error: documentRequestsError } = await supabase
+        .from('request_document_requests')
+        .select('*')
+        .eq('request_id', id)
+        .order('created_at', { ascending: false });
+      if (documentRequestsError) {
+        console.error('Error loading requested documents:', documentRequestsError);
+        setDocumentRequestError('Nachforderungen konnten nicht geladen werden. Bitte prüfen Sie die Supabase-Migration.');
+      } else {
+        setDocumentRequests(documentRequestsData || []);
+        setDocumentRequestError('');
+      }
+
       setLoading(false);
     } catch (error) {
       console.error('Error loading data:', error);
       setLoading(false);
+    }
+  };
+
+  const createDocumentRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!request || !documentTitle.trim() || savingDocumentRequest) return;
+
+    setSavingDocumentRequest(true);
+    setDocumentRequestError('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error('Admin-Anmeldung nicht gefunden.');
+
+      const { data, error } = await supabase
+        .from('request_document_requests')
+        .insert({
+          request_id: request.id,
+          title: documentTitle.trim(),
+          instructions: documentInstructions.trim() || null,
+          due_date: documentDueDate || null,
+          created_by: authData.user.id,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+
+      setDocumentRequests((prev) => [data, ...prev]);
+      setDocumentTitle('');
+      setDocumentInstructions('');
+      setDocumentDueDate('');
+      await loadData();
+    } catch (error) {
+      console.error('Error creating document request:', error);
+      setDocumentRequestError(error instanceof Error ? error.message : 'Die Nachforderung konnte nicht erstellt werden.');
+    } finally {
+      setSavingDocumentRequest(false);
+    }
+  };
+
+  const reviewDocumentRequest = async (
+    documentRequest: RequestDocumentRequest,
+    status: 'akzeptiert' | 'erneut_einreichen'
+  ) => {
+    const reviewNote = documentReviewNotes[documentRequest.id]?.trim() || '';
+    if (status === 'erneut_einreichen' && !reviewNote) {
+      setDocumentRequestError('Bitte geben Sie an, was der Kunde korrigieren oder nachreichen soll.');
+      return;
+    }
+
+    setDocumentRequestError('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error('Admin-Anmeldung nicht gefunden.');
+
+      const { data, error } = await supabase
+        .from('request_document_requests')
+        .update({
+          status,
+          review_note: status === 'erneut_einreichen' ? reviewNote : null,
+          reviewed_by: authData.user.id,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('id', documentRequest.id)
+        .select()
+        .single();
+      if (error) throw error;
+
+      setDocumentRequests((prev) => prev.map((item) => item.id === data.id ? data : item));
+      setDocumentReviewNotes((prev) => ({ ...prev, [data.id]: '' }));
+    } catch (error) {
+      console.error('Error reviewing document request:', error);
+      setDocumentRequestError(error instanceof Error ? error.message : 'Die Prüfung konnte nicht gespeichert werden.');
     }
   };
 
@@ -485,6 +579,142 @@ export function AdminAuftragDetail() {
             )}
           </div>
 
+          {/* Missing documents */}
+          <section className="bg-white rounded-xl border border-anthracite-200 p-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold text-dark-blue-900">Fehlende Unterlagen</h2>
+              <p className="text-sm text-anthracite-500 mt-1">
+                Gezielt beim Kunden anfordern, nach Eingang prüfen und dokumentieren.
+              </p>
+            </div>
+
+            {documentRequestError && (
+              <p role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                {documentRequestError}
+              </p>
+            )}
+
+            {request.status !== 'Abgeschlossen' && (
+              <form onSubmit={createDocumentRequest} className="grid gap-3 border border-anthracite-200 rounded-lg p-4">
+                <label className="text-sm font-medium text-dark-blue-900">
+                  Benötigte Unterlage
+                  <input
+                    value={documentTitle}
+                    onChange={(e) => setDocumentTitle(e.target.value)}
+                    maxLength={200}
+                    required
+                    placeholder="z. B. Kontoauszug für März 2026"
+                    className="mt-1 w-full rounded-lg border border-anthracite-200 px-3 py-2 font-normal"
+                  />
+                </label>
+                <label className="text-sm font-medium text-dark-blue-900">
+                  Erklärung für den Kunden
+                  <textarea
+                    value={documentInstructions}
+                    onChange={(e) => setDocumentInstructions(e.target.value)}
+                    maxLength={2000}
+                    rows={2}
+                    placeholder="Was genau soll eingereicht werden?"
+                    className="mt-1 w-full rounded-lg border border-anthracite-200 px-3 py-2 font-normal"
+                  />
+                </label>
+                <label className="text-sm font-medium text-dark-blue-900">
+                  Frist (optional)
+                  <input
+                    type="date"
+                    value={documentDueDate}
+                    onChange={(e) => setDocumentDueDate(e.target.value)}
+                    className="mt-1 block rounded-lg border border-anthracite-200 px-3 py-2 font-normal"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={savingDocumentRequest || !documentTitle.trim()}
+                  className="justify-self-start rounded-lg bg-petrol-600 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 disabled:opacity-50"
+                >
+                  {savingDocumentRequest ? 'Wird angefordert…' : 'Unterlage anfordern'}
+                </button>
+              </form>
+            )}
+
+            {documentRequests.length === 0 ? (
+              <p className="text-sm text-anthracite-500">Für diesen Auftrag wurden noch keine Unterlagen angefordert.</p>
+            ) : (
+              <div className="divide-y divide-anthracite-100">
+                {documentRequests.map((item) => {
+                  const submittedFile = files.find((file) => file.id === item.submitted_file_id);
+                  const statusLabel = {
+                    offen: 'Wartet auf Kunde',
+                    eingereicht: 'Eingereicht – Prüfung nötig',
+                    akzeptiert: 'Akzeptiert',
+                    erneut_einreichen: 'Erneute Einreichung angefordert',
+                  }[item.status];
+                  return (
+                    <div key={item.id} className="py-4 first:pt-0 last:pb-0 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-medium text-dark-blue-900">{item.title}</h3>
+                          {item.instructions && <p className="mt-1 text-sm text-anthracite-600 whitespace-pre-wrap">{item.instructions}</p>}
+                          {item.due_date && <p className="mt-1 text-xs text-anthracite-500">Frist: {new Date(`${item.due_date}T00:00:00`).toLocaleDateString('de-DE')}</p>}
+                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          item.status === 'akzeptiert' ? 'bg-green-100 text-green-700'
+                            : item.status === 'erneut_einreichen' ? 'bg-orange-100 text-orange-700'
+                              : item.status === 'eingereicht' ? 'bg-blue-100 text-blue-700'
+                                : 'bg-anthracite-100 text-anthracite-700'
+                        }`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                      {submittedFile && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadFile(submittedFile)}
+                          className="inline-flex items-center gap-2 text-sm text-petrol-700 hover:underline"
+                        >
+                          <Download className="h-4 w-4" /> {submittedFile.file_name}
+                        </button>
+                      )}
+                      {item.status === 'erneut_einreichen' && item.review_note && (
+                        <p className="text-sm text-orange-800">Rückmeldung: {item.review_note}</p>
+                      )}
+                      {item.status === 'eingereicht' && (
+                        <div className="space-y-2">
+                          <label className="block text-sm text-anthracite-700">
+                            Rückmeldung (erforderlich, wenn erneut angefordert)
+                            <textarea
+                              value={documentReviewNotes[item.id] || ''}
+                              onChange={(e) => setDocumentReviewNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                              maxLength={2000}
+                              rows={2}
+                              className="mt-1 w-full rounded-lg border border-anthracite-200 px-3 py-2"
+                            />
+                          </label>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => reviewDocumentRequest(item, 'akzeptiert')}
+                              className="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
+                            >
+                              Akzeptieren
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => reviewDocumentRequest(item, 'erneut_einreichen')}
+                              className="rounded-lg border border-orange-300 px-3 py-2 text-sm font-medium text-orange-800 hover:bg-orange-50"
+                            >
+                              Erneute Einreichung anfordern
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
           {/* Files */}
           <div className="bg-white rounded-xl border border-anthracite-200 overflow-hidden">
             <div className="p-4 border-b border-anthracite-100 flex justify-between items-center">
@@ -641,7 +871,7 @@ export function AdminAuftragDetail() {
                         className="rounded border-anthracite-300"
                       />
                       <span className={isInternal ? 'text-yellow-700' : 'text-anthracite-600'}>
-                        Intern (nicht für Kunde sichtbar)
+                        Intern (nicht für Kunde sichtbar nur für MA)
                       </span>
                     </label>
                   </div>

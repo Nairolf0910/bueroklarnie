@@ -331,6 +331,15 @@ export function AdminKundeDetail() {
                 <ExternalLink className="h-4 w-4" />
                 Desktop-App öffnen
               </a>
+              <a
+                href={`/admin-app/?customer=${profile.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-petrol-200 px-3 py-2 text-sm font-medium text-petrol-700 hover:bg-petrol-50"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Im Browser öffnen
+              </a>
             </div>
           </div>
         </div>

@@ -35,7 +35,7 @@ create trigger profiles_guard_customer_type_update
 before update on public.profiles
 for each row execute function public.guard_customer_type_update();
 
-create table public.agb_acceptances (
+create table if not exists public.agb_acceptances (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   customer_type text not null check (customer_type in ('b2b', 'b2c')),
@@ -44,11 +44,12 @@ create table public.agb_acceptances (
   unique (user_id, customer_type, terms_version)
 );
 
-create index agb_acceptances_user_accepted_at_idx
+create index if not exists agb_acceptances_user_accepted_at_idx
   on public.agb_acceptances (user_id, accepted_at desc);
 
 alter table public.agb_acceptances enable row level security;
 
+drop policy if exists agb_acceptances_admin_read on public.agb_acceptances;
 create policy agb_acceptances_admin_read
   on public.agb_acceptances
   for select
@@ -162,6 +163,7 @@ $$;
 revoke all on function public.get_dashboard_stats(uuid) from public, anon;
 grant execute on function public.get_dashboard_stats(uuid) to authenticated;
 
+drop policy if exists agb_acceptance_required on public.service_requests;
 create policy agb_acceptance_required
   on public.service_requests
   as restrictive
@@ -170,6 +172,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.uploaded_files;
 create policy agb_acceptance_required
   on public.uploaded_files
   as restrictive
@@ -178,6 +181,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.notes;
 create policy agb_acceptance_required
   on public.notes
   as restrictive
@@ -186,6 +190,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.request_messages;
 create policy agb_acceptance_required
   on public.request_messages
   as restrictive
@@ -194,6 +199,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.request_events;
 create policy agb_acceptance_required
   on public.request_events
   as restrictive
@@ -202,6 +208,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.notifications;
 create policy agb_acceptance_required
   on public.notifications
   as restrictive
@@ -210,6 +217,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.activity_log;
 create policy agb_acceptance_required
   on public.activity_log
   as restrictive
@@ -218,6 +226,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.audit_logs;
 create policy agb_acceptance_required
   on public.audit_logs
   as restrictive
@@ -226,6 +235,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.accounting_import_runs;
 create policy agb_acceptance_required
   on public.accounting_import_runs
   as restrictive
@@ -234,6 +244,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.accounting_entries;
 create policy agb_acceptance_required
   on public.accounting_entries
   as restrictive
@@ -242,6 +253,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.export_runs;
 create policy agb_acceptance_required
   on public.export_runs
   as restrictive
@@ -250,6 +262,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.export_run_events;
 create policy agb_acceptance_required
   on public.export_run_events
   as restrictive
@@ -258,6 +271,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists agb_acceptance_required on public.file_access_log;
 create policy agb_acceptance_required
   on public.file_access_log
   as restrictive
@@ -266,6 +280,7 @@ create policy agb_acceptance_required
   using (public.is_admin() or public.has_current_agb_acceptance())
   with check (public.is_admin() or public.has_current_agb_acceptance());
 
+drop policy if exists documents_agb_acceptance_required on storage.objects;
 create policy documents_agb_acceptance_required
   on storage.objects
   as restrictive

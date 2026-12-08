@@ -429,6 +429,17 @@ export function AdminBelegakten() {
           <ExternalLink className="h-4 w-4" />
           Desktop-App öffnen
         </a>
+        {selectedCustomer && (
+          <a
+            href={`/admin-app/?customer=${selectedCustomer.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-petrol-200 bg-white px-4 py-2 text-sm font-medium text-petrol-700 hover:bg-petrol-50"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Im Browser öffnen
+          </a>
+        )}
       </header>
 
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

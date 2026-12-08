@@ -4,6 +4,7 @@ node_modules/
 # Build output and tooling caches
 dist/
 dist-ssr/
+public/admin-app/
 coverage/
 .vite/
 .cache/

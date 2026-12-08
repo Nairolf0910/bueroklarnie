@@ -13,8 +13,8 @@ interface Window {
       extractionExitCode: number | null;
     }>;
     openBackup: () => Promise<{ name: string; base64: string } | null>;
-    chooseFolder: () => Promise<string | null>;
-    writeFiles: (payload: { folder: string; files: Array<{ name: string; base64: string }> }) => Promise<string[]>;
+    chooseFolder: () => Promise<string | FileSystemDirectoryHandle | null>;
+    writeFiles: (payload: { folder: string | FileSystemDirectoryHandle | null; files: Array<{ name: string; base64: string }> }) => Promise<string[]>;
     onOpenCustomer: (callback: (customerId: string) => void) => () => void;
   };
 }

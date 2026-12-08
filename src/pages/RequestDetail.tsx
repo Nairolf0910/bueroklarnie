@@ -11,7 +11,7 @@ import { calculateFileSha256 } from '../lib/fileIntegrity';
 import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';
 import { FilePreviewModal } from '../components/ui/FilePreviewModal';
 import { showToast } from '../components/ui/Toast';
-import type { ServiceRequest, UploadedFile } from '../types/database';
+import type { RequestDocumentRequest, ServiceRequest, UploadedFile } from '../types/database';
 
 const MAX_MSG_LENGTH = 1000;
 
@@ -68,6 +68,7 @@ export function RequestDetail() {
 
   const [request, setRequest] = useState<ServiceRequest | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [documentRequests, setDocumentRequests] = useState<RequestDocumentRequest[]>([]);
   const [messages, setMessages] = useState<RequestMessage[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -80,9 +81,11 @@ export function RequestDetail() {
 
   const [showUploadPanel, setShowUploadPanel] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<InlineUploadFile[]>([]);
+  const [uploadTargetId, setUploadTargetId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [uploadSuccessBanner, setUploadSuccessBanner] = useState<string | null>(null);
+  const [documentRequestLoadError, setDocumentRequestLoadError] = useState('');
 
   const [editMode, setEditMode] = useState(false);
   const [editTitle, setEditTitle] = useState('');
@@ -112,7 +115,25 @@ export function RequestDetail() {
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'request_events', filter: `request_id=eq.${id}` }, (payload) => {
         const ev = payload.new as RequestEvent;
-        if (ev.visible_to_user) setEvents((prev) => prev.some((e) => e.id === ev.id) ? prev : [...prev, ev]);
+        if (ev.visible_to_user) {
+          setEvents((prev) => prev.some((e) => e.id === ev.id) ? prev : [...prev, ev]);
+          if (ev.event_type.startsWith('document_')) {
+            void supabase
+              .from('request_document_requests')
+              .select('*')
+              .eq('request_id', id)
+              .order('created_at', { ascending: false })
+              .then(({ data, error }) => {
+                if (error) {
+                  console.error('Error refreshing requested documents:', error);
+                  setDocumentRequestLoadError('Nachforderungen konnten nicht aktualisiert werden. Bitte laden Sie die Seite neu.');
+                  return;
+                }
+                setDocumentRequestLoadError('');
+                setDocumentRequests(data || []);
+              });
+          }
+        }
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -134,6 +155,18 @@ export function RequestDetail() {
       setMessages(messagesData || []);
       const { data: eventsData } = await supabase.from('request_events').select('*').eq('request_id', id).eq('visible_to_user', true).order('created_at', { ascending: true });
       setEvents(eventsData || []);
+      const { data: documentRequestsData, error: documentRequestsError } = await supabase
+        .from('request_document_requests')
+        .select('*')
+        .eq('request_id', id)
+        .order('created_at', { ascending: false });
+      if (documentRequestsError) {
+        console.error('Error loading requested documents:', documentRequestsError);
+        setDocumentRequestLoadError('Nachforderungen konnten nicht geladen werden. Bitte laden Sie die Seite neu oder kontaktieren Sie uns.');
+      } else {
+        setDocumentRequestLoadError('');
+        setDocumentRequests(documentRequestsData || []);
+      }
       setLoading(false);
     } catch (error) { console.error('Error loading data:', error); setLoading(false); }
   };
@@ -171,8 +204,34 @@ export function RequestDetail() {
 
   const addPendingFiles = (incoming: FileList | null) => {
     if (!incoming) return;
+    if (uploadTargetId && incoming.length > 1) {
+      showToast({ message: 'Für eine Nachforderung bitte jeweils eine Datei hochladen.', type: 'error' });
+      return;
+    }
     setPendingFiles((prev) => [...prev, ...Array.from(incoming).map((f) => ({ file: f, status: 'pending' as const, progress: 0, category: 'Sonstiges' as const }))]);
     setShowUploadPanel(true);
+  };
+
+  const openDocumentRequestUpload = (documentRequest: RequestDocumentRequest) => {
+    if (uploading) return;
+    if (pendingFiles.some((file) => file.status === 'pending' || file.status === 'error')) {
+      showToast({ message: 'Bitte schließen Sie zuerst den aktuellen Upload ab oder brechen Sie ihn ab.', type: 'warning' });
+      return;
+    }
+    setPendingFiles([]);
+    setUploadTargetId(documentRequest.id);
+    setShowUploadPanel(true);
+  };
+
+  const toggleGeneralUpload = () => {
+    if (uploading) return;
+    if (uploadTargetId && pendingFiles.some((file) => file.status === 'pending' || file.status === 'error')) {
+      showToast({ message: 'Bitte schließen Sie zuerst die Nachreichung ab oder brechen Sie sie ab.', type: 'warning' });
+      return;
+    }
+    setUploadTargetId(null);
+    if (pendingFiles.every((file) => file.status === 'success')) setPendingFiles([]);
+    setShowUploadPanel((visible) => !visible);
   };
 
   const updatePending = (index: number, updates: Partial<InlineUploadFile>) => {
@@ -181,8 +240,13 @@ export function RequestDetail() {
 
   const handleInlineUpload = async () => {
     if (pendingFiles.length === 0) return;
+    if (uploadTargetId && pendingFiles.filter((file) => file.status !== 'success').length !== 1) {
+      showToast({ message: 'Für eine Nachforderung bitte genau eine Datei auswählen.', type: 'error' });
+      return;
+    }
     setUploading(true); setUploadSuccessBanner(null);
     let successCount = 0;
+    const targetDocumentRequestId = uploadTargetId;
     for (let i = 0; i < pendingFiles.length; i++) {
       const item = pendingFiles[i];
       if (item.status === 'success') { successCount++; continue; }
@@ -221,8 +285,21 @@ export function RequestDetail() {
         }
         const { data: inserted, error: dbErr } = await supabase.from('uploaded_files').insert({ user_id: user!.id, request_id: id, file_name: item.file.name, file_path: fileName, file_type: item.file.type, file_size: item.file.size, category: item.category, original_sha256: originalSha256, ...ocrMetadata }).select().single();
         if (dbErr) throw new Error(`Die Datei wurde gespeichert, aber ihr Datenbankeintrag ist fehlgeschlagen: ${dbErr.message}. Bitte den Support kontaktieren.`);
-        updatePending(i, { status: 'success', progress: 100 });
         setFiles((prev) => [inserted, ...prev]);
+        if (targetDocumentRequestId) {
+          const { data: updatedRequest, error: linkError } = await supabase
+            .from('request_document_requests')
+            .update({ status: 'eingereicht', submitted_file_id: inserted.id })
+            .eq('id', targetDocumentRequestId)
+            .eq('request_id', id)
+            .select()
+            .single();
+          if (linkError) {
+            throw new Error(`Die Datei wurde gespeichert, aber der Nachforderung nicht zugeordnet: ${linkError.message}. Bitte kontaktieren Sie uns.`);
+          }
+          setDocumentRequests((prev) => prev.map((documentRequest) => documentRequest.id === updatedRequest.id ? updatedRequest : documentRequest));
+        }
+        updatePending(i, { status: 'success', progress: 100 });
         successCount++;
         await supabase.from('request_events').insert({ request_id: id, event_type: 'file_uploaded', event_label: `Datei hochgeladen: ${item.file.name}`, metadata: { file_name: item.file.name, category: item.category }, visible_to_user: true });
       } catch (err) { console.error(err); updatePending(i, { status: 'error', error: err instanceof Error ? err.message : 'Upload fehlgeschlagen' }); }
@@ -236,7 +313,10 @@ export function RequestDetail() {
 
   const clearSuccessFiles = () => {
     setPendingFiles((prev) => prev.filter((f) => f.status !== 'success'));
-    if (pendingFiles.every((f) => f.status === 'success')) setShowUploadPanel(false);
+    if (pendingFiles.every((f) => f.status === 'success')) {
+      setShowUploadPanel(false);
+      setUploadTargetId(null);
+    }
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -366,12 +446,65 @@ export function RequestDetail() {
               <div className="bg-white rounded-xl border border-anthracite-200 p-6"><h2 className="text-lg font-semibold text-dark-blue-900 mb-3">Beschreibung</h2><p className="text-anthracite-600 whitespace-pre-wrap break-words">{request.description}</p></div>
             )}
 
+            {(documentRequests.length > 0 || documentRequestLoadError) && (
+              <section className="bg-white rounded-xl border border-anthracite-200 p-6">
+                <h2 className="text-lg font-semibold text-dark-blue-900 mb-1">Noch benötigte Unterlagen</h2>
+                <p className="text-sm text-anthracite-500 mb-4">Hier sehen Sie, was noch fehlt und können es direkt zum Auftrag nachreichen.</p>
+                {documentRequestLoadError && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{documentRequestLoadError}</p>}
+                <div className="divide-y divide-anthracite-100">
+                  {documentRequests.map((item) => {
+                    const submittedFile = files.find((file) => file.id === item.submitted_file_id);
+                    const statusLabel = {
+                      offen: 'Bitte einreichen',
+                      eingereicht: 'Eingegangen – wird geprüft',
+                      akzeptiert: 'Akzeptiert',
+                      erneut_einreichen: 'Bitte korrigieren und erneut einreichen',
+                    }[item.status];
+                    const canSubmit = item.status === 'offen' || item.status === 'erneut_einreichen';
+                    return (
+                      <div key={item.id} className="py-4 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <h3 className="font-medium text-dark-blue-900">{item.title}</h3>
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                            item.status === 'akzeptiert' ? 'bg-green-100 text-green-700'
+                              : item.status === 'erneut_einreichen' ? 'bg-orange-100 text-orange-700'
+                                : item.status === 'eingereicht' ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {statusLabel}
+                          </span>
+                        </div>
+                        {item.instructions && <p className="mt-2 text-sm text-anthracite-600 whitespace-pre-wrap">{item.instructions}</p>}
+                        {item.due_date && <p className="mt-2 text-xs text-anthracite-500">Bitte bis {new Date(`${item.due_date}T00:00:00`).toLocaleDateString('de-DE')} einreichen.</p>}
+                        {item.status === 'erneut_einreichen' && item.review_note && (
+                          <p className="mt-2 rounded-lg bg-orange-50 p-3 text-sm text-orange-800">Rückmeldung: {item.review_note}</p>
+                        )}
+                        {submittedFile && (
+                          <p className="mt-2 text-xs text-anthracite-500">Zuletzt eingereicht: {submittedFile.file_name}</p>
+                        )}
+                        {canSubmit && request.status !== 'Abgeschlossen' && (
+                          <button
+                            type="button"
+                            onClick={() => openDocumentRequestUpload(item)}
+                            className="mt-3 inline-flex items-center gap-2 rounded-lg bg-petrol-600 px-3 py-2 text-sm font-medium text-white hover:bg-petrol-700"
+                          >
+                            <Upload className="h-4 w-4" />
+                            {item.status === 'erneut_einreichen' ? 'Korrigierte Unterlage hochladen' : 'Unterlage hochladen'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* Files */}
             <div className="bg-white rounded-xl border border-anthracite-200 overflow-hidden">
               <div className="p-6 border-b border-anthracite-100 flex justify-between items-center">
                 <h2 className="text-lg font-semibold text-dark-blue-900 flex items-center gap-2"><Paperclip className="w-5 h-5" />Dateien ({files.length})</h2>
                 {request.status !== 'Abgeschlossen' && (
-                  <button onClick={() => setShowUploadPanel((v) => !v)} className="inline-flex items-center gap-2 px-3 py-1.5 bg-petrol-600 text-white text-sm rounded-lg hover:bg-petrol-700 flex-shrink-0"><PlusCircle className="w-4 h-4" />Datei hochladen</button>
+                  <button onClick={toggleGeneralUpload} disabled={uploading} className="inline-flex items-center gap-2 px-3 py-1.5 bg-petrol-600 text-white text-sm rounded-lg hover:bg-petrol-700 flex-shrink-0 disabled:opacity-50"><PlusCircle className="w-4 h-4" />Datei hochladen</button>
                 )}
               </div>
               {uploadSuccessBanner && (
@@ -382,11 +515,16 @@ export function RequestDetail() {
               )}
               {showUploadPanel && request.status !== 'Abgeschlossen' && (
                 <div className="p-4 border-b border-anthracite-100 bg-petrol-50/40">
+                  {uploadTargetId && (
+                    <p className="mb-3 text-sm font-medium text-dark-blue-900">
+                      Nachreichung: {documentRequests.find((item) => item.id === uploadTargetId)?.title}
+                    </p>
+                  )}
                   <div onClick={() => fileInputRef.current?.click()} onDragOver={(e) => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={(e) => { e.preventDefault(); setDragOver(false); addPendingFiles(e.dataTransfer.files); }} className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer mb-4 ${dragOver ? 'border-petrol-500 bg-petrol-100' : 'border-anthracite-300 hover:border-petrol-400 hover:bg-white'}`}>
                     <Upload className="w-8 h-8 text-anthracite-400 mx-auto mb-2" />
                     <p className="text-sm font-medium text-dark-blue-900">Klicken oder Dateien hierher ziehen</p>
                     <p className="text-xs text-anthracite-500 mt-1">PDF, XML-E-Rechnung, JPG, PNG, Word, Excel – max. 50 MB</p>
-                    <input ref={fileInputRef} type="file" multiple accept=".pdf,.xml,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { addPendingFiles(e.target.files); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
+                    <input ref={fileInputRef} type="file" multiple={!uploadTargetId} accept=".pdf,.xml,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { addPendingFiles(e.target.files); if (fileInputRef.current) fileInputRef.current.value = ''; }} />
                   </div>
                   {pendingFiles.length > 0 && (
                     <div className="space-y-2 mb-4">
@@ -412,7 +550,7 @@ export function RequestDetail() {
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-3">
-                    <button onClick={() => { setShowUploadPanel(false); setPendingFiles([]); }} className="text-sm text-anthracite-500">Abbrechen</button>
+                    <button onClick={() => { setShowUploadPanel(false); setPendingFiles([]); setUploadTargetId(null); }} disabled={uploading} className="text-sm text-anthracite-500 disabled:opacity-50">Abbrechen</button>
                     <div className="flex items-center gap-2">
                       {pendingFiles.some((f) => f.status === 'success') && <button onClick={clearSuccessFiles} className="text-xs text-green-600 hover:underline">Erledigte ausblenden</button>}
                       <button onClick={handleInlineUpload} disabled={!hasPending || uploading} className="inline-flex items-center gap-2 px-4 py-2 bg-petrol-600 text-white text-sm rounded-lg disabled:opacity-50">

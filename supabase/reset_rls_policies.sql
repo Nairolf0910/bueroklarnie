@@ -44,6 +44,7 @@ alter table public.process_steps enable row level security;
 alter table public.profiles enable row level security;
 alter table public.request_events enable row level security;
 alter table public.request_messages enable row level security;
+alter table public.request_document_requests enable row level security;
 alter table public.service_requests enable row level security;
 alter table public.site_settings enable row level security;
 alter table public.tasks enable row level security;
@@ -165,6 +166,11 @@ with check (public.is_admin());
 
 create policy service_requests_admin_all
 on public.service_requests for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+create policy request_document_requests_admin_all
+on public.request_document_requests for all to authenticated
 using (public.is_admin())
 with check (public.is_admin());
 
@@ -317,6 +323,43 @@ with check (
   user_id = auth.uid()
   and status = 'Eingegangen'
   and completed_at is null
+);
+
+create policy request_document_requests_customer_select
+on public.request_document_requests for select to authenticated
+using (
+  exists (
+    select 1 from public.service_requests
+    where id = request_document_requests.request_id
+      and user_id = auth.uid()
+  )
+);
+
+create policy request_document_requests_customer_submit
+on public.request_document_requests for update to authenticated
+using (
+  status in ('offen', 'erneut_einreichen')
+  and exists (
+    select 1 from public.service_requests
+    where id = request_document_requests.request_id
+      and user_id = auth.uid()
+      and status <> 'Abgeschlossen'
+  )
+)
+with check (
+  status = 'eingereicht'
+  and submitted_file_id is not null
+  and exists (
+    select 1
+    from public.service_requests r
+    join public.uploaded_files f
+      on f.request_id = r.id
+     and f.user_id = r.user_id
+    where r.id = request_document_requests.request_id
+      and r.user_id = auth.uid()
+      and r.status <> 'Abgeschlossen'
+      and f.id = request_document_requests.submitted_file_id
+  )
 );
 
 -- Customers can see their file metadata and create metadata for owned files.
@@ -564,6 +607,11 @@ on public.service_requests as restrictive for all to authenticated
 using (public.is_admin() or public.has_current_agb_acceptance())
 with check (public.is_admin() or public.has_current_agb_acceptance());
 
+create policy request_document_requests_agb_acceptance_required
+on public.request_document_requests as restrictive for all to authenticated
+using (public.is_admin() or public.has_current_agb_acceptance())
+with check (public.is_admin() or public.has_current_agb_acceptance());
+
 create policy agb_acceptance_required
 on public.uploaded_files as restrictive for all to authenticated
 using (public.is_admin() or public.has_current_agb_acceptance())
@@ -684,6 +732,7 @@ to authenticated;
 
 grant select on public.agb_acceptances to authenticated;
 grant select, insert on public.customer_deliveries to authenticated;
+grant select, insert, update on public.request_document_requests to authenticated;
 
 revoke delete on public.uploaded_files from anon, authenticated;
 grant select, insert, update on public.uploaded_files to authenticated;
