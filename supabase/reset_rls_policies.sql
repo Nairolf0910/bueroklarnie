@@ -278,6 +278,7 @@ on public.profiles for update to authenticated
 using (id = auth.uid())
 with check (id = auth.uid());
 
+-- Führt die Datenbankoperation „prevent_profile_role_escalation" aus.
 create or replace function public.prevent_profile_role_escalation()
 returns trigger
 language plpgsql
@@ -416,6 +417,7 @@ on public.notifications for update to authenticated
 using (user_id = auth.uid())
 with check (user_id = auth.uid());
 
+-- Führt die Datenbankoperation „protect_user_notification_updates" aus.
 create or replace function public.protect_user_notification_updates()
 returns trigger
 language plpgsql
@@ -534,6 +536,7 @@ with check (
   and status = 'neu'
 );
 
+-- Führt die Datenbankoperation „protect_public_contact_submission" aus.
 create or replace function public.protect_public_contact_submission()
 returns trigger
 language plpgsql

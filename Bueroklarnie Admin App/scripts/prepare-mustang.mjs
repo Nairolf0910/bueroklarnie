@@ -25,6 +25,7 @@ if (!target || process.arch !== 'x64') {
   throw new Error('Mustangproject-Bundles werden für Linux x64 und Windows x64 vorbereitet.');
 }
 
+// Lädt Dateien mit Größenlimit und prüft HTTP-Antworten.
 async function fetchBuffer(url, maxBytes) {
   const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`Download fehlgeschlagen (${response.status}): ${url}`);
@@ -35,6 +36,7 @@ async function fetchBuffer(url, maxBytes) {
   return data;
 }
 
+// Sucht die Java-JRE-Struktur innerhalb eines entpackten Pakets.
 async function findJavaHome(directory, depth = 0) {
   const executableName = target.apiOs === 'windows' ? 'java.exe' : 'java';
   if (await stat(path.join(directory, 'bin', executableName)).then(() => true, () => false)) return directory;
@@ -49,6 +51,7 @@ async function findJavaHome(directory, depth = 0) {
   return null;
 }
 
+// Prüft, ob Java und Mustangproject bereits vorbereitet sind.
 async function existingRuntimeIsReady() {
   try {
     const marker = JSON.parse(await readFile(path.join(runtimePath, markerName), 'utf8'));

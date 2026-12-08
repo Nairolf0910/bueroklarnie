@@ -57,6 +57,7 @@ const ALLOWED_MIME_TYPES = new Set([
   'text/plain',
 ]);
 
+// Erstellt einen eindeutigen, sicheren Speicherpfad für Uploads.
 function createStorageFileName(userId: string, fileName: string): string {
   const extension = fileName.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'dat';
   const uniqueId = typeof crypto.randomUUID === 'function'
@@ -65,6 +66,7 @@ function createStorageFileName(userId: string, fileName: string): string {
   return `${userId}/${uniqueId}.${extension}`;
 }
 
+// Prüft Dateiart und Dateigröße für den Upload.
 function validateFile(file: File): string | null {
   if (file.size > MAX_FILE_SIZE) {
     return 'Die Datei ist größer als 50 MB.';
@@ -75,6 +77,7 @@ function validateFile(file: File): string | null {
   return null;
 }
 
+// Protokolliert Zugriffe auf Dateien im Audit-Verlauf.
 async function logFileAccess(
   userId: string,
   filePath: string,
@@ -106,6 +109,7 @@ export function Upload() {
 
   // Erkennt ob die App nativ (Android/iOS) läuft
   useEffect(() => {
+    // Prüft platform.
     const checkPlatform = async () => {
       try {
         const { Capacitor } = await import('@capacitor/core');
@@ -216,10 +220,12 @@ export function Upload() {
     }
   };
 
+  // Aktualisiert file.
   const updateFile = (index: number, updates: Partial<FileWithProgress>) => {
     setFiles((prev) => prev.map((f, i) => (i === index ? { ...f, ...updates } : f)));
   };
 
+  // Entfernt file.
   const removeFile = (index: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };

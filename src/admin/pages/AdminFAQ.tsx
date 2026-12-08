@@ -20,6 +20,7 @@ export function AdminFAQ() {
     loadFaqs();
   }, []);
 
+  // Lädt alle FAQ-Einträge für die Verwaltung.
   const loadFaqs = async () => {
     try {
       const { data, error } = await supabase

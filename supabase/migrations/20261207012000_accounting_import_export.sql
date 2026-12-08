@@ -99,6 +99,7 @@ alter table public.audit_logs
   add constraint audit_logs_entity_type_check
     check (entity_type in ('uploaded_file', 'export_run', 'accounting_entry', 'accounting_import'));
 
+-- Führt die Datenbankoperation „assign_accounting_receipt_number" aus.
 create or replace function public.assign_accounting_receipt_number()
 returns trigger
 language plpgsql
@@ -124,6 +125,7 @@ create trigger accounting_entries_assign_receipt_number
 before insert on public.accounting_entries
 for each row execute function public.assign_accounting_receipt_number();
 
+-- Führt die Datenbankoperation „prevent_accounting_receipt_number_change" aus.
 create or replace function public.prevent_accounting_receipt_number_change()
 returns trigger
 language plpgsql
@@ -147,6 +149,7 @@ create trigger accounting_entries_receipt_number_immutable
 before update of receipt_number on public.accounting_entries
 for each row execute function public.prevent_accounting_receipt_number_change();
 
+-- Führt die Datenbankoperation „set_accounting_entry_updated_at" aus.
 create or replace function public.set_accounting_entry_updated_at()
 returns trigger
 language plpgsql
@@ -163,6 +166,7 @@ create trigger accounting_entries_set_updated_at
 before update on public.accounting_entries
 for each row execute function public.set_accounting_entry_updated_at();
 
+-- Führt die Datenbankoperation „audit_accounting_entry_change" aus.
 create or replace function public.audit_accounting_entry_change()
 returns trigger
 language plpgsql
@@ -204,6 +208,7 @@ create trigger accounting_entries_audit_change
 after insert or update on public.accounting_entries
 for each row execute function public.audit_accounting_entry_change();
 
+-- Führt die Datenbankoperation „audit_uploaded_file_accounting_change" aus.
 create or replace function public.audit_uploaded_file_accounting_change()
 returns trigger
 language plpgsql
@@ -272,6 +277,7 @@ create trigger uploaded_files_audit_accounting_change
 after update on public.uploaded_files
 for each row execute function public.audit_uploaded_file_accounting_change();
 
+-- Führt die Datenbankoperation „audit_accounting_import_run_change" aus.
 create or replace function public.audit_accounting_import_run_change()
 returns trigger
 language plpgsql

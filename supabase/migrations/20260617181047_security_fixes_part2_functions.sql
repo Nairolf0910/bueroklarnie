@@ -22,6 +22,7 @@ END;
 $$;
 
 
+-- Aktualisiert den Änderungszeitstempel einer Zeile.
 CREATE OR REPLACE FUNCTION public.update_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -40,6 +41,7 @@ $$;
 
 DROP FUNCTION IF EXISTS public.validate_password(text);
 
+-- Prüft ein Passwort gegen die Anforderungsregeln.
 CREATE FUNCTION public.validate_password(pwd text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -59,6 +61,7 @@ END;
 $$;
 
 
+-- Prüft, ob der aktuelle Benutzer Administratorrechte besitzt.
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean
 LANGUAGE plpgsql
@@ -76,6 +79,7 @@ END;
 $$;
 
 
+-- Erlaubt Zugriff nur für Eigentümer oder Administratoren.
 CREATE OR REPLACE FUNCTION public.is_owner_or_admin(owner_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -90,6 +94,7 @@ END;
 $$;
 
 
+-- Benachrichtigt Administratoren über einen neuen Dateiupload.
 CREATE OR REPLACE FUNCTION public.notify_admin_on_file_upload()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -108,6 +113,7 @@ END;
 $$;
 
 
+-- Versorgt neu angelegte Benutzer mit erforderlichen Stammdaten.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -130,6 +136,7 @@ END;
 $$;
 
 
+-- Benachrichtigt Administratoren über eine neue Kontaktanfrage.
 CREATE OR REPLACE FUNCTION public.notify_admin_new_contact()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -147,6 +154,7 @@ END;
 $$;
 
 
+-- Benachrichtigt Administratoren über einen neuen Auftrag.
 CREATE OR REPLACE FUNCTION public.notify_admin_new_request()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -164,6 +172,7 @@ END;
 $$;
 
 
+-- Aktualisiert den Zeitstempel einer Kontaktantwort.
 CREATE OR REPLACE FUNCTION public.update_contact_messages_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql

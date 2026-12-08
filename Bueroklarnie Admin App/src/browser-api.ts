@@ -1,3 +1,4 @@
+// Wandelt einen Base64-String in Byte-Daten um.
 function toBlob(base64: string) {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -7,6 +8,7 @@ function toBlob(base64: string) {
   return bytes;
 }
 
+// Speichert Byte-Daten über einen temporären Browser-Download.
 function downloadBytes(name: string, bytes: Uint8Array, type = 'application/octet-stream') {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -29,6 +31,7 @@ if (!window.adminApi) {
         downloadBytes(name, toBlob(base64));
         return { canceled: false, filePath: name };
       },
+      // Öffnet die Auswahl für ein verschlüsseltes Browser-Backup.
       async openBackup() {
         return new Promise((resolve) => {
           const input = document.createElement('input');
@@ -81,6 +84,7 @@ if (!window.adminApi) {
         }
         return written;
       },
+      // Meldet, dass die E-Rechnungsprüfung nur in der Desktop-App verfügbar ist.
       async validateEInvoice() {
         throw new Error('Die lokale Mustang-E-Rechnungsprüfung ist nur in der Desktop-App verfügbar.');
       },

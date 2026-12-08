@@ -131,6 +131,7 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM anon, authenticated;
 
+-- Benachrichtigt Administratoren über eine neue Kontaktanfrage.
 CREATE OR REPLACE FUNCTION public.notify_admin_new_contact()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -146,6 +147,7 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.notify_admin_new_contact() FROM anon, authenticated;
 
+-- Benachrichtigt Administratoren über einen neuen Auftrag.
 CREATE OR REPLACE FUNCTION public.notify_admin_new_request()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -161,6 +163,7 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.notify_admin_new_request() FROM anon, authenticated;
 
+-- Benachrichtigt Administratoren über einen neuen Dateiupload.
 CREATE OR REPLACE FUNCTION public.notify_admin_on_file_upload()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -177,6 +180,7 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.notify_admin_on_file_upload() FROM anon, authenticated;
 
+-- Dokumentiert die erfolgreiche Benutzerregistrierung.
 CREATE OR REPLACE FUNCTION public.log_auth_register()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -190,6 +194,7 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.log_auth_register() FROM anon, authenticated;
 
+-- Synchronisiert den bestätigten E-Mail-Zeitpunkt.
 CREATE OR REPLACE FUNCTION public.sync_email_confirmed()
 RETURNS TRIGGER
 LANGUAGE plpgsql

@@ -30,6 +30,7 @@ export function FAQ() {
     }
   }, [search, faqs]);
 
+  // Lädt aktive FAQ-Einträge für die öffentliche Seite.
   const loadFaqs = async () => {
     try {
       const { data, error } = await supabase

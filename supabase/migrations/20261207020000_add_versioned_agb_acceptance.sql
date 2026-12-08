@@ -11,6 +11,7 @@ alter table public.profiles
   add constraint profiles_customer_type_check
   check (customer_type is null or customer_type in ('b2b', 'b2c'));
 
+-- Führt die Datenbankoperation „guard_customer_type_update" aus.
 create or replace function public.guard_customer_type_update()
 returns trigger
 language plpgsql
@@ -59,6 +60,7 @@ create policy agb_acceptances_admin_read
 revoke all on table public.agb_acceptances from public, anon, authenticated;
 grant select on table public.agb_acceptances to authenticated;
 
+-- Führt die Datenbankoperation „has_current_agb_acceptance" aus.
 create or replace function public.has_current_agb_acceptance()
 returns boolean
 language sql
@@ -80,6 +82,7 @@ $$;
 revoke all on function public.has_current_agb_acceptance() from public, anon;
 grant execute on function public.has_current_agb_acceptance() to authenticated;
 
+-- Führt die Datenbankoperation „accept_current_agb" aus.
 create or replace function public.accept_current_agb()
 returns timestamptz
 language plpgsql
@@ -124,6 +127,7 @@ $$;
 revoke all on function public.accept_current_agb() from public, anon;
 grant execute on function public.accept_current_agb() to authenticated;
 
+-- Ermittelt die Kennzahlen für das Admin-Dashboard.
 create or replace function public.get_dashboard_stats(p_user_id uuid)
 returns json
 language plpgsql

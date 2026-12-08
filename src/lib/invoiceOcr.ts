@@ -1,6 +1,7 @@
 const MAX_PDF_PAGES = 10;
 const MIN_NATIVE_TEXT_LENGTH = 24;
 
+// Prüft, ob eine Datei für die lokale Rechnungs-OCR geeignet ist.
 export function supportsInvoiceOcr(file: File) {
   const name = file.name.toLowerCase();
   return file.type === 'application/pdf'
@@ -9,6 +10,7 @@ export function supportsInvoiceOcr(file: File) {
     || /\.(jpe?g|png|webp|tiff?)$/.test(name);
 }
 
+// Erkennt Text in einer Rechnungsdatei mit OCR.
 export async function recognizeInvoiceText(file: File): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   let worker: Awaited<ReturnType<typeof createWorker>> | undefined;

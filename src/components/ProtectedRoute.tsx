@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
+// Leitet nicht berechtigte Benutzer weiter und prüft die erforderliche Zustimmung.
 export function ProtectedRoute() {
   const { user, isAdmin, loading, signOut } = useAuth();
   const location = useLocation();

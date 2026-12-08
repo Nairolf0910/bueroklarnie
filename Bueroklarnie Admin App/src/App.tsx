@@ -57,6 +57,7 @@ interface EInvoiceValidationResult {
   xml: string | null;
 }
 
+// Codiert Byte-Daten als Base64 für IPC und Speicherübertragung.
 function bytesToBase64(bytes: Uint8Array) {
   let binary = '';
   const chunkSize = 0x8000;
@@ -66,12 +67,14 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
+// Wandelt Byte-Daten in einen eigenständigen ArrayBuffer um.
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return copy;
 }
 
+// Ermittelt, ob eine Datei für die Admin-OCR verarbeitet werden kann.
 function supportsAdminOcr(file: UploadedFile) {
   return file.file_name.toLowerCase().endsWith('.pdf')
     || Boolean(file.file_type?.includes('pdf'))
@@ -79,6 +82,7 @@ function supportsAdminOcr(file: UploadedFile) {
     || /\.(jpe?g|png|webp|tiff?)$/i.test(file.file_name);
 }
 
+// Bildet aus Byte-Daten eine hexadezimale SHA-256-Prüfsumme.
 async function sha256Hex(bytes: Uint8Array) {
   const digest = await crypto.subtle.digest('SHA-256', toArrayBuffer(bytes));
   return Array.from(new Uint8Array(digest))
@@ -86,6 +90,7 @@ async function sha256Hex(bytes: Uint8Array) {
     .join('');
 }
 
+// Leitet aus Passwort und Salt einen AES-Verschlüsselungsschlüssel ab.
 async function deriveBackupKey(password: string, salt: Uint8Array) {
   const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
@@ -97,6 +102,7 @@ async function deriveBackupKey(password: string, salt: Uint8Array) {
   );
 }
 
+// Verschlüsselt Sicherungsdaten in einem prüfbaren Backup-Format.
 async function encryptBackup(data: Uint8Array, password: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -112,6 +118,7 @@ async function encryptBackup(data: Uint8Array, password: string) {
   return output;
 }
 
+// Entschlüsselt ein verschlüsseltes Admin-Backup.
 async function decryptBackup(data: Uint8Array, password: string) {
   if (new TextDecoder().decode(data.slice(0, 5)) !== 'BKNA1' || data.length < 50) {
     throw new Error('Das Backupformat ist ungültig oder unbekannt.');
@@ -135,6 +142,7 @@ function tagValue(tags: string[] | undefined, prefix: string) {
   return tags?.find((tag) => tag.startsWith(`${prefix}:`))?.slice(prefix.length + 1) ?? '';
 }
 
+// Ersetzt verwaltete Schlüssel-Tags durch aktualisierte Werte.
 function toTags(tags: string[] | undefined, values: Record<string, string>) {
   const prefixes = Object.keys(values).map((key) => `${key}:`);
   const base = (tags ?? []).filter((tag) => !prefixes.some((prefix) => tag.startsWith(prefix)));
@@ -146,6 +154,7 @@ function toTags(tags: string[] | undefined, values: Record<string, string>) {
   ];
 }
 
+// Steuert die zentrale Anwendung und ihre Routen.
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -256,6 +265,7 @@ export default function App() {
     return () => { void supabase.removeChannel(channel); };
   }, [workspaceId]);
 
+  // Prüft die Admin-Sitzung und lädt die Kundenprofile.
   const loadCustomers = async () => {
     setLoading(true);
     setAuthError('');
@@ -279,6 +289,7 @@ export default function App() {
     setLoading(false);
   };
 
+  // Lädt den Büro-Workspace, Backup-Historie und Teammitglieder.
   const loadBackupContext = async () => {
     const { data: workspace, error: workspaceError } = await supabase
       .from('workspaces')
@@ -316,6 +327,7 @@ export default function App() {
     }
   };
 
+  // Lädt Aufträge, Dateien und Exporthistorie des ausgewählten Kunden.
   const loadCustomerData = async (customerId: string) => {
     setLoading(true);
     const [{ data: requestData }, { data: fileData }] = await Promise.all([
@@ -335,6 +347,7 @@ export default function App() {
     setLoading(false);
   };
 
+  // Meldet einen Benutzer mit den eingegebenen Zugangsdaten an.
   const signIn = async (event: React.FormEvent) => {
     event.preventDefault();
     setAuthError('');
@@ -344,6 +357,7 @@ export default function App() {
     setAuthLoading(false);
   };
 
+  // Meldet den aktuellen Benutzer ab.
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfiles([]);
@@ -390,6 +404,7 @@ export default function App() {
     setExportOrder(filteredFiles.map((file) => file.id));
   }, [filteredFiles]);
 
+  // Speichert geänderte Belegdaten und aktualisiert die lokale Liste.
   const updateFile = async (fileId: string, patch: Partial<UploadedFile>) => {
     setStatusMessage('Änderung wird gespeichert...');
     const { error } = await supabase.from('uploaded_files').update(patch).eq('id', fileId);
@@ -401,12 +416,14 @@ export default function App() {
     setStatusMessage('Gespeichert');
   };
 
+  // Erzeugt eine kurzzeitige Download-URL für ein Dokument.
   const getSignedUrl = async (file: UploadedFile) => {
     const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 900);
     if (error) throw error;
     return data.signedUrl;
   };
 
+  // Aktualisiert die Anzeige der verschlüsselten lokalen Dateien.
   const loadVaultFiles = async () => {
     setVaultLoading(true);
     try {
@@ -418,6 +435,7 @@ export default function App() {
     }
   };
 
+  // Entschlüsselt eine ausgewählte Tresordatei und bietet sie zum Speichern an.
   const exportVaultFile = async (id: string) => {
     try {
       const result = await window.adminApi.exportVaultFile(id);
@@ -429,6 +447,7 @@ export default function App() {
     }
   };
 
+  // Lädt eine Vorschau-URL und zeigt das ausgewählte Dokument.
   const openPreview = async (file: UploadedFile) => {
     setPreviewLoading(true);
     setPreviewPosition({ x: Math.max(12, window.innerWidth - 780), y: 60 });
@@ -443,6 +462,7 @@ export default function App() {
     }
   };
 
+  // Liest PDF oder Bild mit OCR aus und speichert Text sowie erkannte Belegfelder.
   const runOcr = async (file: UploadedFile) => {
     setStatusMessage(`OCR wird gestartet: ${file.file_name}`);
     const { error: startError } = await supabase.from('uploaded_files').update({
@@ -545,6 +565,7 @@ export default function App() {
     }
   };
 
+  // Prüft eine PDF- oder XML-E-Rechnung und speichert das Mustangproject-Ergebnis.
   const runEInvoiceValidation = async (file: UploadedFile) => {
     const isPdf = file.file_name.toLowerCase().endsWith('.pdf');
     const isXml = file.file_name.toLowerCase().endsWith('.xml');
@@ -648,6 +669,7 @@ export default function App() {
     }
   };
 
+  // Speichert die aus einer E-Rechnung extrahierte XML-Datei.
   const saveExtractedXml = async (fileName: string, xml: string) => {
     const name = `${fileName.replace(/\.[^.]+$/, '')}.xml`;
     try {
@@ -661,6 +683,7 @@ export default function App() {
     }
   };
 
+  // Lädt die Originaldateien eines ausgewählten Kunden als ZIP herunter.
   const downloadOriginals = async () => {
     if (!filteredFiles.length) return;
     const adminUserId = session?.user.id;
@@ -762,6 +785,7 @@ export default function App() {
     setStatusMessage(`${payload.length} Originaldateien ${storageMessage}${failedFileNames.length ? `; ${failedFileNames.length} Datei(en) fehlgeschlagen` : ''}.`);
   };
 
+  // Erstellt die sortierte Kunden-Belegakte, stellt sie bereit und protokolliert den Export.
   const createOrderedPdf = async () => {
     const orderedFiles = exportOrder
       .map((fileId) => filteredFiles.find((file) => file.id === fileId))
@@ -982,6 +1006,7 @@ export default function App() {
     }
   };
 
+  // Sichert Datenbanktabellen und Dokumente verschlüsselt lokal und in Supabase.
   const createEncryptedBackup = async (passwordValue: string) => {
     if (!session?.user.id || !workspaceId) throw new Error('Büro-Mandant oder Admin-Sitzung fehlt.');
     const backupId = crypto.randomUUID();
@@ -1095,6 +1120,7 @@ export default function App() {
     }
   };
 
+  // Lädt ein Cloud-Backup herunter und bietet die verschlüsselte Datei lokal zum Speichern an.
   const saveCloudBackupLocally = async (run: BackupRun) => {
     if (!run.storage_path) return;
     const { data, error } = await supabase.storage.from(BACKUP_BUCKET).createSignedUrl(run.storage_path, 120);
@@ -1492,6 +1518,7 @@ function FileEditor({
     fehler: 'Prüffehler',
   };
 
+  // Speichert die Daten.
   const save = () => {
     onSave(file.id, {
       category,
@@ -1699,6 +1726,7 @@ function BackupPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Erstellt die Daten.
   const create = async () => {
     if (password.length < 12) {
       setError('Bitte eine Backup-Passphrase mit mindestens 12 Zeichen verwenden.');
@@ -1738,6 +1766,7 @@ function BackupPanel({
     }
   };
 
+  // Erstellt den verschlüsselten Backup-Download oder überträgt die Sicherung.
   const download = async (run: BackupRun) => {
     setBusy(true);
     setError('');

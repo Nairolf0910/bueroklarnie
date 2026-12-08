@@ -159,6 +159,7 @@ const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 5000;
 const FORMULA_MARKER = '__UNSUPPORTED_SPREADSHEET_FORMULA__';
 
+// Normalisiert Überschriften für einen robusten Tabellenimport.
 function normalizeHeader(value: string) {
   return value
     .normalize('NFD')
@@ -167,6 +168,7 @@ function normalizeHeader(value: string) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+// Konvertiert deutsche und internationale Geldwerte in Zahlen.
 function parseMoney(value: string): number | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
@@ -192,6 +194,7 @@ function parseMoney(value: string): number | undefined {
   return isNegative ? -Math.abs(parsed) : parsed;
 }
 
+// Erkennt Datumsangaben aus Texten und Excel-Zeitwerten.
 function parseDate(value: string): string | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
@@ -225,6 +228,7 @@ function parseDate(value: string): string | undefined {
   return parsed.toISOString().slice(0, 10);
 }
 
+// Ordnet Importtext einer Einnahme oder Ausgabe zu.
 function parseType(value: string): AccountingType | undefined {
   const normalized = normalizeHeader(value);
   if (['einnahme', 'einnahmen', 'income', 'erlos', 'erloes'].includes(normalized)) return 'einnahme';
@@ -234,6 +238,7 @@ function parseType(value: string): AccountingType | undefined {
   throw new Error(`Buchungsart muss Einnahme oder Ausgabe sein: ${value}`);
 }
 
+// Interpretiert Ja-/Nein-Werte aus Importtabellen.
 function parseBoolean(value: string): boolean | null | undefined {
   const normalized = normalizeHeader(value);
   if (!normalized) return undefined;
@@ -243,6 +248,7 @@ function parseBoolean(value: string): boolean | null | undefined {
   throw new Error(`Ungültiger Wahrheitswert: ${value}`);
 }
 
+// Zerlegt CSV- oder Tabulatortext in Zeilen und Zellen.
 function parseCsv(text: string): string[][] {
   const cleanText = text.replace(/^\uFEFF/, '');
   const firstLine = cleanText.split(/\r?\n/, 1)[0] || '';
@@ -296,6 +302,7 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+// Ermittelt die Kopfzeile eines Buchungsimports.
 function findHeaderRow(matrix: string[][]) {
   for (let index = 0; index < Math.min(matrix.length, 10); index++) {
     const columns = matrix[index].map((header) => IMPORT_HEADERS[normalizeHeader(header)] || '');
@@ -307,6 +314,7 @@ function findHeaderRow(matrix: string[][]) {
   throw new Error('Keine passende Kopfzeile gefunden. Nutze eine Vorlage mit App-ID, Buchungsart und Belegdatum.');
 }
 
+// Wandelt eine Tabellenmatrix in benannte Buchungsdatensätze.
 function matrixToRecords(matrix: string[][]) {
   const { headerIndex, columns } = findHeaderRow(matrix);
   return matrix.slice(headerIndex + 1).map((cells, index) => {
@@ -318,6 +326,7 @@ function matrixToRecords(matrix: string[][]) {
   }).filter(({ record }) => Object.values(record).some((value) => value.trim()));
 }
 
+// Liest CSV- oder Excel-Dateien und liefert eine Tabellenmatrix.
 async function readWorkbook(file: File) {
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Importdateien dürfen höchstens 20 MB groß sein.');
   if (file.name.toLowerCase().endsWith('.csv')) {
@@ -360,6 +369,7 @@ async function readWorkbook(file: File) {
   throw new Error('In der Excel-Datei wurde kein Tabellenblatt mit passenden Spalten gefunden.');
 }
 
+// Validiert und normalisiert Zeilen aus einem Buchungsimport.
 function parseImportRows(
   records: Array<{ line: number; record: Record<string, string> }>,
   files: UploadedFile[],
@@ -499,6 +509,7 @@ function parseImportRows(
   });
 }
 
+// Ermittelt eine kryptografische Prüfsumme für Importdaten.
 function digestBytes(bytes: ArrayBuffer | Uint8Array) {
   const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const stableInput = new Uint8Array(input);
@@ -506,6 +517,7 @@ function digestBytes(bytes: ArrayBuffer | Uint8Array) {
     Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join(''));
 }
 
+// Codiert Byte-Daten als Base64 für IPC und Speicherübertragung.
 function bytesToBase64(bytes: Uint8Array) {
   let binary = '';
   for (let index = 0; index < bytes.length; index += 0x8000) {
@@ -514,6 +526,7 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
+// Baut Journalzeilen für den Buchungsbericht auf.
 function journalRows(files: UploadedFile[], entries: AccountingEntry[]): JournalRow[] {
   const uploadedRows: JournalRow[] = files.map((file) => ({
     appId: file.id,
@@ -574,6 +587,7 @@ function journalRows(files: UploadedFile[], entries: AccountingEntry[]): Journal
       || left.receiptNumber.localeCompare(right.receiptNumber, 'de'));
 }
 
+// Ermittelt den Jahreswert einer Gewinn- und Verlustzeile.
 function pnlAmount(row: JournalRow): number | null {
   if (row.cancelled || !row.entryType) return null;
   if (row.grossAmount === null && row.netAmount === null) return null;
@@ -591,6 +605,7 @@ function pnlAmount(row: JournalRow): number | null {
   return net * (row.businessShare / 100);
 }
 
+// Gestaltet Tabellenkopfzellen der exportierten Arbeitsmappe.
 function styleHeader(row: { eachCell: (callback: (cell: { font: object; fill: object; alignment: object }) => void) => void }) {
   row.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -599,6 +614,7 @@ function styleHeader(row: { eachCell: (callback: (cell: { font: object; fill: ob
   });
 }
 
+// Berechnet Tabellenzeilen und Formatierung für den Excel-Export.
 function buildWorkbookRows(rows: JournalRow[]) {
   const journal = rows.map((row) => ({
     'App-ID': row.appId,
@@ -673,6 +689,7 @@ function buildWorkbookRows(rows: JournalRow[]) {
   return { journal, pnl, issues };
 }
 
+// Erstellt eine Excel-Arbeitsmappe aus Buchungsdaten.
 async function makeWorkbook(rows: JournalRow[], customerName: string) {
   const ExcelJS = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
@@ -735,6 +752,7 @@ async function makeWorkbook(rows: JournalRow[], customerName: string) {
   return new Uint8Array(buffer);
 }
 
+// Formatiert einen Eurobetrag für die Anzeige.
 function formatAmount(value: number | null | undefined) {
   return value === null || value === undefined
     ? '—'
@@ -805,6 +823,7 @@ export default function AccountingPanel({
     };
   }, [customer.id, refresh]);
 
+  // Erstellt aus geprüften Buchungen eine Excel-Arbeitsmappe.
   const exportWorkbook = async () => {
     setError('');
     setMessage('');
@@ -877,6 +896,7 @@ export default function AccountingPanel({
     }
   };
 
+  // Prüft und normalisiert ausgewählte CSV- oder Excel-Buchungsdaten.
   const prepareImport = async (file: File | undefined) => {
     setPreview([]);
     setPreviewFile(null);
@@ -906,6 +926,7 @@ export default function AccountingPanel({
     }
   };
 
+  // Überträgt validierte Importzeilen in die Kundenbuchhaltung.
   const applyImport = async () => {
     if (!previewFile || !sourceHash || !preview.length) return;
     const readyRows = preview.filter((row) => row.action !== 'invalid');
@@ -1020,6 +1041,7 @@ export default function AccountingPanel({
     setSourceHash('');
   };
 
+  // Erstellt eine leere Buchungsvorlage zum Download.
   const createTemplate = async () => {
     setBusy(true);
     setError('');

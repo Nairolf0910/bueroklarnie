@@ -75,6 +75,7 @@ create policy request_document_requests_customer_submit
     )
   );
 
+-- Führt die Datenbankoperation „guard_request_document_request_updates" aus.
 create or replace function public.guard_request_document_request_updates()
 returns trigger
 language plpgsql
@@ -116,6 +117,7 @@ create trigger request_document_requests_guard_update
 before update on public.request_document_requests
 for each row execute function public.guard_request_document_request_updates();
 
+-- Führt die Datenbankoperation „notify_request_document_request_change" aus.
 create or replace function public.notify_request_document_request_change()
 returns trigger
 language plpgsql

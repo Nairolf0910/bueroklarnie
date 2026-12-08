@@ -210,6 +210,7 @@ function CustomerDeliveries({ userId }: { userId: string }) {
     };
   }, [userId]);
 
+  // Lädt eine bereitgestellte PDF-Akte aus dem Supabase-Storage herunter.
   const downloadDelivery = async (delivery: CustomerDelivery) => {
     setDownloadingId(delivery.id);
     setError('');

@@ -2,6 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
 
+// Beschränkt geschützte Bereiche auf Administratoren.
 export function AdminRoute() {
   const { user, isAdmin, loading } = useAuth();
 

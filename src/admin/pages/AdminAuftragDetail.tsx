@@ -94,6 +94,7 @@ export function AdminAuftragDetail() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Lädt Auftrag, Kunde, Dateien, Nachrichten, Ereignisse und Nachforderungen.
   const loadData = async () => {
     try {
       const { data: requestData, error: requestError } = await supabase
@@ -158,6 +159,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Erstellt eine Nachforderung mit Titel, Hinweis und optionalem Termin.
   const createDocumentRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!request || !documentTitle.trim() || savingDocumentRequest) return;
@@ -232,6 +234,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Speichert den neuen Auftragsstatus und protokolliert die Änderung.
   const updateStatus = async (newStatus: string) => {
     if (!request) return;
 
@@ -264,6 +267,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Aktualisiert die Priorität eines Auftrags.
   const updatePriority = async (newPriority: string) => {
     if (!request) return;
 
@@ -277,6 +281,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Speichert eine Änderung des Auftragstitels.
   const saveTitle = async () => {
     if (!request || !editTitle.trim()) return;
 
@@ -291,6 +296,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Speichert eine Änderung der Auftragsbeschreibung.
   const saveDescription = async () => {
     if (!request) return;
 
@@ -305,6 +311,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Sendet eine öffentliche oder interne Administratornachricht.
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !request) return;
@@ -351,6 +358,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Öffnet eine kurzzeitige signierte Datei-URL.
   const handleDownloadFile = async (file: UploadedFile) => {
     try {
       const { data, error } = await supabase.storage
@@ -364,6 +372,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Markiert eine Datei als archiviert und schreibt ein internes Ereignis.
   const handleArchiveFile = async (file: UploadedFile) => {
     if (!confirm(`„${file.file_name}“ archivieren? Das Original bleibt unverändert erhalten.`)) return;
 
@@ -393,6 +402,7 @@ export function AdminAuftragDetail() {
     }
   };
 
+  // Ändert die Kategorie einer Datei und protokolliert die Änderung.
   const updateFileCategory = async (file: UploadedFile, newCategory: string) => {
     if (newCategory === file.category) {
       setEditingFileId(null);

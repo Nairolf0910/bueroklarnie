@@ -16,6 +16,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Stellt Sitzungs- und Anmeldungszustände für die Anwendung bereit.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Meldet einen Benutzer mit den eingegebenen Zugangsdaten an.
   const signIn = async (email: string, password: string) => {
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -108,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Meldet den aktuellen Benutzer ab.
   const signOut = async () => {
     setLoading(true);
     await supabase.auth.signOut();
@@ -126,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// Gibt den Authentifizierungskontext für Komponenten zurück.
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

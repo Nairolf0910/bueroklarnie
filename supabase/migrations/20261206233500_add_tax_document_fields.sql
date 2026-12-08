@@ -51,6 +51,7 @@ create index if not exists uploaded_files_vendor_name_idx
 create index if not exists uploaded_files_invoice_number_idx
   on public.uploaded_files(invoice_number);
 
+-- Führt die Datenbankoperation „set_uploaded_files_updated_at" aus.
 create or replace function public.set_uploaded_files_updated_at()
 returns trigger
 language plpgsql

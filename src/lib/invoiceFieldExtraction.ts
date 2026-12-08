@@ -14,6 +14,7 @@ type ExistingInvoiceFields = Partial<Record<keyof ExtractedInvoiceFields, string
 const MONEY_PATTERN = /(?:^|[^\d])(-?(?:\d{1,3}(?:[ .]\d{3})+|\d+)[,.]\d{2})(?!\d)(?!\s*%)/g;
 const DATE_PATTERN = /\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b|\b(20\d{2})-(\d{2})-(\d{2})\b/;
 
+// Normalisiert einen einzelnen Geldbetrag und erkennt negative Beträge.
 function parseAmount(value: string) {
   const normalized = value.replace(/[ .]/g, '').replace(',', '.');
   const amount = Number(normalized);
@@ -77,6 +78,7 @@ function roundAmount(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+// Extrahiert Belegdaten wie Betrag, Datum und Rechnungsnummer aus OCR-Text.
 export function extractInvoiceFields(text: string): ExtractedInvoiceFields {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const result: ExtractedInvoiceFields = {};
@@ -136,6 +138,7 @@ export function extractInvoiceFields(text: string): ExtractedInvoiceFields {
   return result;
 }
 
+// Füllt fehlende Rechnungsfelder ergänzend aus einem zweiten Text.
 export function onlyFillMissingInvoiceFields(
   existing: ExistingInvoiceFields,
   extracted: ExtractedInvoiceFields,

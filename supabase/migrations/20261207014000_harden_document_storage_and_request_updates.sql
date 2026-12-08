@@ -19,6 +19,7 @@ drop policy if exists "documents_delete_own_objects" on storage.objects;
 drop policy if exists "storage_update_own_folder" on storage.objects;
 drop policy if exists "documents_update_own_objects" on storage.objects;
 
+-- Führt die Datenbankoperation „guard_customer_service_request_updates" aus.
 create or replace function public.guard_customer_service_request_updates()
 returns trigger
 language plpgsql

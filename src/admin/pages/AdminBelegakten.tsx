@@ -18,6 +18,7 @@ import type { CustomerDelivery, Profile, UploadedFile } from '../../types/databa
 const categories = ['Rechnung', 'Quittung', 'Bankauszug', 'Bewirtung', 'Reisekosten', 'Sonstiges'];
 const MAX_FILES_PER_DELIVERY = 100;
 
+// Bereitet Text für die sichere Darstellung in einem PDF vor.
 function safePdfText(value: string) {
   return value
     .normalize('NFD')
@@ -26,6 +27,7 @@ function safePdfText(value: string) {
     .replace(/[^\x20-\x7E]/g, '?');
 }
 
+// Bereinigt Dateinamen für PDF- und Download-Ausgaben.
 function safeFileName(value: string) {
   return value
     .normalize('NFKD')
@@ -34,6 +36,7 @@ function safeFileName(value: string) {
     .slice(0, 100) || 'Kunde';
 }
 
+// Berechnet die SHA-256-Prüfsumme von PDF-Dokumentdaten.
 async function checksumSha256(bytes: Uint8Array) {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -41,6 +44,7 @@ async function checksumSha256(bytes: Uint8Array) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Zeichnet eine Seite des Kunden-Belegregisters ins PDF.
 function createRegisterPage(
   output: PDFDocument,
   files: UploadedFile[],

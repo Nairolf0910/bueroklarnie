@@ -45,6 +45,7 @@ const AdminContent       = lazy(() => import('./admin/pages/AdminContent').then(
 const AdminSchulung      = lazy(() => import('./admin/pages/AdminSchulung').then(m => ({ default: m.AdminSchulung })));
 const AdminTeam          = lazy(() => import('./admin/pages/AdminTeam').then(m => ({ default: m.AdminTeam })));
 
+// Zeigt die Ladeansicht für verzögert geladene Seiten an.
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center">
     <Loader2 className="w-10 h-10 animate-spin text-petrol-600" />
@@ -53,6 +54,7 @@ const PageLoader = () => (
 
 const ROUTES_WITHOUT_HEADER = ['/'];
 
+// Stellt das gemeinsame Seitenlayout und die Routing-Zustände bereit.
 function AppLayout() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -149,6 +151,7 @@ function AppLayout() {
   );
 }
 
+// Steuert die zentrale Anwendung und ihre Routen.
 export default function App() {
   return (
     <AuthProvider>

@@ -29,6 +29,7 @@ alter table public.uploaded_files
   add constraint uploaded_files_document_status_check
     check (document_status in ('offen', 'geprueft', 'beanstandet', 'uebernommen', 'archiviert', 'storniert'));
 
+-- Führt die Datenbankoperation „guard_uploaded_file_original" aus.
 create or replace function public.guard_uploaded_file_original()
 returns trigger
 language plpgsql
@@ -81,6 +82,7 @@ create trigger uploaded_files_guard_original
 before insert or update on public.uploaded_files
 for each row execute function public.guard_uploaded_file_original();
 
+-- Führt die Datenbankoperation „audit_uploaded_file_change" aus.
 create or replace function public.audit_uploaded_file_change()
 returns trigger
 language plpgsql
@@ -131,6 +133,7 @@ create trigger uploaded_files_audit_change
 after insert or update on public.uploaded_files
 for each row execute function public.audit_uploaded_file_change();
 
+-- Führt die Datenbankoperation „audit_export_run_change" aus.
 create or replace function public.audit_export_run_change()
 returns trigger
 language plpgsql

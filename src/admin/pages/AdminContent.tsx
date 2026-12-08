@@ -32,6 +32,7 @@ export function AdminContent() {
     loadAllContent();
   }, []);
 
+  // Lädt Prozessschritte, Vertrauenselemente und Preispläne gemeinsam.
   const loadAllContent = async () => {
     try {
       const [stepsRes, trustRes, pricingRes] = await Promise.all([
@@ -64,6 +65,7 @@ export function AdminContent() {
     });
   };
 
+  // Übernimmt einen bestehenden Inhalt in das Formular.
   const startEditing = (item: ProcessStep | TrustItem | PricingPlan) => {
     setEditingId(item.id);
     if (activeTab === 'pricing') {
@@ -95,6 +97,7 @@ export function AdminContent() {
     }
   };
 
+  // Aktualisiert einen vorhandenen oder legt einen neuen Webseiteninhalt an.
   const saveItem = async () => {
     setSaving(true);
     const table =

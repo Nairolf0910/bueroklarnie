@@ -141,6 +141,7 @@ export function RequestDetail() {
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
+  // Lädt Auftrag, Dateien, sichtbare Nachrichten, Ereignisse und Nachforderungen.
   const loadData = async () => {
     try {
       const { data: requestData, error: requestError } = await supabase.from('service_requests').select('*').eq('id', id).eq('user_id', user!.id).maybeSingle();
@@ -171,6 +172,7 @@ export function RequestDetail() {
     } catch (error) { console.error('Error loading data:', error); setLoading(false); }
   };
 
+  // Speichert Titel und Beschreibung des eigenen Auftrags.
   const handleSaveEdit = async () => {
     if (!editTitle.trim()) return;
     setSaving(true); setSaveError(null);
@@ -182,6 +184,7 @@ export function RequestDetail() {
     } catch { setSaveError('Speichern fehlgeschlagen.'); } finally { setSaving(false); }
   };
 
+  // Erstellt aus dem Auftrag eine neue Kopie für denselben Benutzer.
   const handleDuplicate = async () => {
     if (!request || duplicating) return;
     setDuplicating(true);
@@ -192,6 +195,7 @@ export function RequestDetail() {
     } catch { console.error('Duplicate failed'); } finally { setDuplicating(false); }
   };
 
+  // Öffnet eine Vorschau über eine kurzzeitige signierte URL.
   const handlePreviewFile = async (file: UploadedFile) => {
     setPreviewLoading(file.id);
     try {
@@ -212,6 +216,7 @@ export function RequestDetail() {
     setShowUploadPanel(true);
   };
 
+  // Öffnet den Uploadbereich für genau eine Nachforderung.
   const openDocumentRequestUpload = (documentRequest: RequestDocumentRequest) => {
     if (uploading) return;
     if (pendingFiles.some((file) => file.status === 'pending' || file.status === 'error')) {
@@ -238,6 +243,7 @@ export function RequestDetail() {
     setPendingFiles((prev) => prev.map((f, i) => (i === index ? { ...f, ...updates } : f)));
   };
 
+  // Lädt ausgewählte Dateien hoch, führt OCR aus und ordnet Nachforderungen zu.
   const handleInlineUpload = async () => {
     if (pendingFiles.length === 0) return;
     if (uploadTargetId && pendingFiles.filter((file) => file.status !== 'success').length !== 1) {
@@ -319,6 +325,7 @@ export function RequestDetail() {
     }
   };
 
+  // Sendet eine öffentliche Kundennachricht zum Auftrag.
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !request || newMessage.length > MAX_MSG_LENGTH) return;
@@ -332,6 +339,7 @@ export function RequestDetail() {
     setSendingMessage(false);
   };
 
+  // Öffnet eine kurzzeitige signierte Datei-URL.
   const handleDownloadFile = async (file: UploadedFile) => {
     try {
       const { data, error } = await supabase.storage.from('documents').createSignedUrl(file.file_path, 900);

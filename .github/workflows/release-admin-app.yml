@@ -23,19 +23,23 @@ jobs:
             runner: ubuntu-latest
             command: dist:linux
     steps:
+      # Prüft den Quellstand der Release-Version aus.
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: "Bueroklarnie Admin App/package-lock.json"
+      # Installiert die exakt gesperrten Admin-App-Abhängigkeiten.
       - run: npm ci
         working-directory: "Bueroklarnie Admin App"
+      # Baut und paketiert die Admin-App für die aktuelle Zielplattform.
       - run: npm run ${{ matrix.command }}
         env:
           CSC_LINK: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
         working-directory: "Bueroklarnie Admin App"
+      # Stellt die Installer-Artefakte für den Release-Job bereit.
       - uses: actions/upload-artifact@v4
         with:
           name: admin-${{ matrix.platform }}
@@ -47,6 +51,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # Lädt die Windows- und Linux-Installer zusammen.
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -56,4 +61,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
+        # Erstellt die GitHub-Release mit den gebauten Installern.
         run: gh release create "$RELEASE_TAG" artifacts/* --title "$RELEASE_TAG" --generate-notes

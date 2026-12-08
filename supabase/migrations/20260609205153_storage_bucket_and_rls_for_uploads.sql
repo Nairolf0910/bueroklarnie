@@ -131,6 +131,7 @@ WITH CHECK (
 -- 4. Admin-Notification Trigger beim File-Upload
 -- ============================================================
 
+-- Benachrichtigt Administratoren über einen neuen Dateiupload.
 CREATE OR REPLACE FUNCTION public.notify_admin_on_file_upload()
 RETURNS TRIGGER AS $$
 DECLARE

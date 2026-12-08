@@ -38,6 +38,7 @@ export function NotificationDropdown() {
   }, [user]);
 
   useEffect(() => {
+    // Schließt das Menü bei Klick außerhalb.
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);

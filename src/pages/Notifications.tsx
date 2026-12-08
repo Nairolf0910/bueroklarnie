@@ -35,6 +35,7 @@ export function Notifications() {
     if (user) loadNotifications();
   }, [user]);
 
+  // Lädt alle Benachrichtigungen des angemeldeten Benutzers.
   const loadNotifications = async () => {
     if (!user) return;
 

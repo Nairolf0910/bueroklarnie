@@ -44,6 +44,7 @@ where w.slug = 'bueroklarnie'
   and coalesce(p.role, 'user') <> 'admin'
 on conflict (workspace_id, user_id) do nothing;
 
+-- Führt die Datenbankoperation „sync_bueroklarnie_workspace_profile" aus.
 create or replace function public.sync_bueroklarnie_workspace_profile()
 returns trigger
 language plpgsql

@@ -5,6 +5,7 @@ import App from './App';
 import './browser-api';
 import './styles.css';
 
+// Hält den Desktop-Tresor gesperrt, bis das Passwort erfolgreich geprüft wurde.
 function VaultGate() {
   const [ready, setReady] = useState(false);
   const [configured, setConfigured] = useState(false);

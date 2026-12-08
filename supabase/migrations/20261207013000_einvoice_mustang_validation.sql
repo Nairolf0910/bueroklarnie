@@ -11,6 +11,7 @@ alter table public.uploaded_files
   add constraint uploaded_files_e_invoice_status_check
     check (e_invoice_status in ('offen', 'laufend', 'gueltig', 'ungueltig', 'kein_xml', 'fehler'));
 
+-- Führt die Datenbankoperation „audit_uploaded_file_einvoice_change" aus.
 create or replace function public.audit_uploaded_file_einvoice_change()
 returns trigger
 language plpgsql

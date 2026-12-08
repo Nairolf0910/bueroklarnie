@@ -18,27 +18,33 @@ let rendererReady = false;
 let vaultKey = null;
 let vaultWriteQueue = Promise.resolve();
 
+// Ermittelt den Pfad zur lokalen Tresorkonfiguration.
 function vaultConfigPath() {
   return path.join(app.getPath('userData'), 'vault-config.json');
 }
 
+// Ermittelt den Speicherordner des verschlüsselten Tresors.
 function vaultDirectory() {
   return path.join(app.getPath('userData'), 'encrypted-vault');
 }
 
+// Leitet aus Passwort und Salt den lokalen Tresorschlüssel ab.
 function deriveVaultKey(password, salt) {
   return crypto.pbkdf2Sync(password, salt, VAULT_ITERATIONS, 32, 'sha256');
 }
 
+// Erzeugt den lokalen Prüfwert zur Passwortverifikation.
 function vaultVerifier(key) {
   return crypto.createHmac('sha256', key).update('Bueroklarnie local vault verifier v1').digest();
 }
 
+// Stellt sicher, dass der Tresor entsperrt ist.
 function requireVaultKey() {
   if (!vaultKey) throw new Error('Der lokale Tresor ist gesperrt. Bitte App neu starten und entsperren.');
   return vaultKey;
 }
 
+// Verschlüsselt Tresordaten mit AES-GCM.
 function encryptVaultBytes(value) {
   const salt = crypto.randomBytes(16);
   const iv = crypto.randomBytes(12);
@@ -48,6 +54,7 @@ function encryptVaultBytes(value) {
   return Buffer.concat([VAULT_MAGIC, salt, iv, cipher.getAuthTag(), encrypted]);
 }
 
+// Entschlüsselt und validiert verschlüsselte Tresordaten.
 function decryptVaultBytes(value) {
   if (value.length < 50 || !value.subarray(0, 5).equals(VAULT_MAGIC)) {
     throw new Error('Die Tresordatei ist beschädigt oder hat ein unbekanntes Format.');
@@ -61,6 +68,7 @@ function decryptVaultBytes(value) {
   return Buffer.concat([decipher.update(value.subarray(49)), decipher.final()]);
 }
 
+// Liest die verschlüsselte Liste der Tresordateien.
 async function readVaultManifest() {
   const manifestPath = path.join(vaultDirectory(), 'manifest.bknvault');
   try {
@@ -74,6 +82,7 @@ async function readVaultManifest() {
   }
 }
 
+// Schreibt die verschlüsselte Tresordateiliste atomar.
 async function writeVaultManifest(manifest) {
   const target = path.join(vaultDirectory(), 'manifest.bknvault');
   const temporary = `${target}.${crypto.randomUUID()}.tmp`;
@@ -81,12 +90,14 @@ async function writeVaultManifest(manifest) {
   await fs.rename(temporary, target);
 }
 
+// Ordnet parallele Tresorschreibvorgänge seriell an.
 function serializeVaultWrite(operation) {
   const task = vaultWriteQueue.then(operation);
   vaultWriteQueue = task.then(() => undefined, () => undefined);
   return task;
 }
 
+// Speichert eine Datei sicher und verschlüsselt im lokalen Tresor.
 async function saveToVault(name, content) {
   const safeName = path.basename(name)
     .replace(/[<>:"/\\|?*]/g, '_')
@@ -116,6 +127,7 @@ async function saveToVault(name, content) {
   });
 }
 
+// Extrahiert eine gültige Kunden-ID aus einem Deep-Link.
 function customerIdFromUrl(value) {
   try {
     const url = new URL(value);
@@ -127,12 +139,14 @@ function customerIdFromUrl(value) {
   }
 }
 
+// Übermittelt eine wartende Kunden-ID an den Renderer.
 function deliverPendingCustomerId() {
   if (!pendingCustomerId || !rendererReady || !mainWindow || mainWindow.webContents.isLoading()) return;
   mainWindow.webContents.send('open-customer', pendingCustomerId);
   pendingCustomerId = null;
 }
 
+// Verarbeitet Kunden-Deep-Links und öffnet den passenden Kunden.
 function handleDeepLink(value) {
   const customerId = customerIdFromUrl(value);
   if (!customerId) return;
@@ -141,6 +155,7 @@ function handleDeepLink(value) {
   mainWindow?.focus();
 }
 
+// Erstellt das Hauptfenster der Electron-Anwendung.
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -197,6 +212,7 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
+// Meldet, ob der lokale Tresor bereits eingerichtet ist.
 ipcMain.handle('vault-status', async () => {
   try {
     await fs.access(vaultConfigPath());
@@ -207,6 +223,7 @@ ipcMain.handle('vault-status', async () => {
   }
 });
 
+// Richtet den lokalen verschlüsselten Tresor mit einem neuen Passwort ein.
 ipcMain.handle('vault-setup', async (_event, password) => {
   if (typeof password !== 'string' || password.length < 12) {
     throw new Error('Das Tresorpasswort muss mindestens 12 Zeichen lang sein.');
@@ -233,6 +250,7 @@ ipcMain.handle('vault-setup', async (_event, password) => {
   return true;
 });
 
+// Entsperrt den lokalen Tresor mit dem Benutzerpasswort.
 ipcMain.handle('vault-unlock', async (_event, password) => {
   if (typeof password !== 'string' || !password) throw new Error('Bitte geben Sie das Tresorpasswort ein.');
   const config = JSON.parse(await fs.readFile(vaultConfigPath(), 'utf8'));
@@ -250,11 +268,13 @@ ipcMain.handle('vault-unlock', async (_event, password) => {
   return true;
 });
 
+// Gibt die Metadaten der verschlüsselten Tresordateien zurück.
 ipcMain.handle('vault-list', async () => {
   const manifest = await readVaultManifest();
   return manifest.map(({ id, name, createdAt }) => ({ id, name, createdAt }));
 });
 
+// Exportiert eine ausgewählte Tresordatei in Klartext.
 ipcMain.handle('vault-export-file', async (_event, id) => {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
     throw new Error('Die Tresordatei ist ungültig.');
@@ -275,12 +295,14 @@ ipcMain.handle('vault-export-file', async (_event, id) => {
   return { canceled: false, filePath: result.filePath };
 });
 
+// Löst wartende Kunden-Navigation aus, sobald der Renderer bereit ist.
 ipcMain.on('renderer-ready', (event) => {
   if (event.sender !== mainWindow?.webContents) return;
   rendererReady = true;
   deliverPendingCustomerId();
 });
 
+// Speichert eine Base64-Datei in den lokalen Tresor.
 ipcMain.handle('save-file', async (_event, { name, base64 }) => {
   if (typeof name !== 'string' || typeof base64 !== 'string') {
     throw new Error('Datei oder Dateiname fehlt.');
@@ -292,6 +314,7 @@ ipcMain.handle('save-file', async (_event, { name, base64 }) => {
   return { canceled: false, filePath: `Lokaler Tresor / ${saved.name}` };
 });
 
+// Öffnet einen Datei-Dialog zur Auswahl eines verschlüsselten Backups.
 ipcMain.handle('open-backup', async () => {
   const result = await dialog.showOpenDialog({
     title: 'Verschlüsseltes Backup auswählen',
@@ -303,6 +326,7 @@ ipcMain.handle('open-backup', async () => {
   return { name: path.basename(result.filePaths[0]), base64: content.toString('base64') };
 });
 
+// Validiert und extrahiert eine E-Rechnung mit Mustangproject.
 ipcMain.handle('validate-einvoice', async (_event, payload) => {
   const { name, base64 } = payload || {};
   if (typeof name !== 'string') throw new Error('Der Dateiname der E-Rechnung fehlt.');
@@ -400,12 +424,14 @@ ipcMain.handle('validate-einvoice', async (_event, payload) => {
   }
 });
 
+// Öffnet einen Ordner-Dialog für Exportziele.
 ipcMain.handle('choose-folder', async () => {
   const result = await dialog.showOpenDialog({ title: 'Zielordner wählen', properties: ['openDirectory', 'createDirectory'] });
   if (result.canceled || result.filePaths[0] == null) return null;
   return result.filePaths[0];
 });
 
+// Schreibt mehrere Dateien gebündelt in den Tresor.
 ipcMain.handle('write-files', async (_event, { files }) => {
   if (!Array.isArray(files)) throw new Error('Die Dateiliste ist ungültig.');
   const written = [];

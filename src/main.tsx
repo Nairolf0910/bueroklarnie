@@ -4,6 +4,7 @@ import { Analytics, type BeforeSendEvent } from '@vercel/analytics/react';
 import './index.css';
 import App from './App.tsx';
 
+// Filtert private URLs aus Analytics-Ereignissen und entfernt sensible Nutzungsdaten.
 function sanitizeAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent | null {
   const url = new URL(event.url, window.location.origin);
   const privateRoutePrefixes = [

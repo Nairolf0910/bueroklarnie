@@ -11,6 +11,7 @@ Returns:
 - total_files: Count of user's uploaded files
 */
 
+-- Ermittelt die Kennzahlen für das Admin-Dashboard.
 CREATE OR REPLACE FUNCTION public.get_dashboard_stats(p_user_id uuid)
 RETURNS json
 LANGUAGE plpgsql
