@@ -120,7 +120,7 @@ Die Windows-Laufzeit muss auf einem Windows-x64-System vorbereitet bzw. das Wind
 
 ## Start
 
-Lege im Projektordner eine `.env`-Datei mit diesen beiden Vite-Variablen an:
+Lege im Repository-Hauptordner (eine Ebene über `Bueroklarnie Admin App`) eine `.env`-Datei mit diesen beiden Vite-Variablen an. Du kannst die Vorlage `Bueroklarnie Admin App/.env.example` in den Hauptordner kopieren:
 
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -129,11 +129,11 @@ VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 
 Du kannst dafür `.env.example` kopieren und die Platzhalter durch die Supabase-Projekt-URL und den öffentlichen Anon-Key ersetzen. Verwende hier niemals einen `service_role`-Key. Die `.env` wird nicht mit Git versioniert.
 
-Im Ordner `Bueroklarnie Admin App` ausführen:
+Im Repository-Hauptordner für eine reproduzierbare Installation ausführen:
 
 ```bash
-npm install
-npm run dev
+npm run admin:install
+npm run admin:dev
 ```
 
-Die App verwendet die in diesem Projektordner liegende `.env`. Zugriff erhalten ausschließlich Administratoren, deren Profil die Rolle `admin` besitzt.
+`npm run admin:install` installiert die in der Admin-App-Lockdatei festgelegten Abhängigkeiten. Zugriff erhalten ausschließlich Administratoren, deren Profil die Rolle `admin` besitzt.

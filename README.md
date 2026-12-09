@@ -9,12 +9,23 @@ npm run dev
 
 ## Admin-Desktop-App
 
-Die Admin-App liegt im Unterordner `Bueroklarnie Admin App` und verwendet die gemeinsame Supabase-Datenbank. Lege dort die `.env` anhand der `.env.example` an.
+Die Admin-App liegt im Unterordner `Bueroklarnie Admin App` und verwendet die gemeinsame Supabase-Datenbank. Lege die `.env` im Repository-Hauptordner an; kopiere dazu `Bueroklarnie Admin App/.env.example` nach `.env` und trage die Supabase-Projekt-URL sowie den öffentlichen Anon-Key ein. Die `.env` wird nicht mit Git versioniert.
 
 ```bash
 npm run admin:install
 npm run admin:dev
 ```
+
+### Windows-Installer lokal bauen
+
+Auf einem Windows-x64-Rechner nach dem Klonen oder `git pull` Node.js 22 (mindestens 22.12) installieren, die `.env` wie oben beschrieben einrichten und im Repository-Hauptordner ausführen:
+
+```powershell
+npm run admin:install
+npm run admin:dist:windows
+```
+
+Der Installer wird unter `Bueroklarnie Admin App/release/Bueroklarnie-Admin-Setup.exe` erstellt. Build-Ausgaben, `node_modules`, lokale Umgebungsdateien und die automatisch vorbereitete Mustang-/Java-Laufzeit sind von Git ausgeschlossen; sie werden beim Setup bzw. Build lokal neu erzeugt. Die Lockdatei wird mitversioniert, damit npm dieselben Abhängigkeiten verwendet.
 
 Weitere Befehle:
 

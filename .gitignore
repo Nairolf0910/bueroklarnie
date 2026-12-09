@@ -4,6 +4,9 @@ node_modules/
 # Build output and tooling caches
 dist/
 dist-ssr/
+dist-electron/
+release/
+out/
 public/admin-app/
 coverage/
 .vite/
@@ -13,6 +16,7 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+resources/mustang/
 
 # Logs and temporary files
 logs/
