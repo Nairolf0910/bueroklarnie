@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, FileCheck, LogOut, User, ChevronDown, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { NotificationDropdown } from './NotificationDropdown';
 
 export function Header() {

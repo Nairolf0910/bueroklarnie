@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Search, Loader2, CreditCard as Edit3, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -17,11 +17,7 @@ export function AdminNotizen() {
   const [editingNote, setEditingNote] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
 
-  useEffect(() => {
-    loadNotes();
-  }, [filter]);
-
-  const loadNotes = async () => {
+  const loadNotes = useCallback(async () => {
     try {
       let query = supabase
         .from('notes')
@@ -47,7 +43,11 @@ export function AdminNotizen() {
       console.error('Error loading notes:', error);
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    void loadNotes();
+  }, [loadNotes]);
 
   const filteredNotes = notes.filter((note) => {
     const searchLower = search.toLowerCase();

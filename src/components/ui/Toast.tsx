@@ -1,35 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, AlertTriangle, X, Trash2 } from 'lucide-react';
-
-export type ToastType = 'success' | 'error' | 'warning' | 'confirm';
-
-export interface ToastOptions {
-  message: string;
-  type?: ToastType;
-  duration?: number; // ms, 0 = kein auto-close
-  onConfirm?: () => void;
-  onCancel?: () => void;
-  confirmLabel?: string;
-  cancelLabel?: string;
-}
-
-interface ToastState extends ToastOptions {
-  id: number;
-  visible: boolean;
-}
-
-let _setToast: ((t: ToastState | null) => void) | null = null;
-let _counter = 0;
-
-export function showToast(opts: ToastOptions) {
-  if (!_setToast) return;
-  _counter++;
-  _setToast({ ...opts, id: _counter, visible: true, type: opts.type ?? 'success', duration: opts.duration ?? (opts.type === 'confirm' ? 0 : 3500) });
-}
+import { registerToastSetter } from './toast-store';
+import type { ToastState, ToastType } from './toast-store';
 
 export function ToastProvider() {
   const [toast, setToast] = useState<ToastState | null>(null);
-  _setToast = setToast;
+  registerToastSetter(setToast);
 
   useEffect(() => {
     if (!toast || toast.duration === 0) return;

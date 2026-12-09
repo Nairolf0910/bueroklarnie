@@ -1,16 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Clock, CheckCircle, AlertCircle, Loader2, FileText,
   MessageCircle, Send, Upload, Download, Archive, X, PlusCircle,
   History, Paperclip, Info, Pencil, Copy, Save, Eye,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { supabase } from '../lib/supabase';
 import { calculateFileSha256 } from '../lib/fileIntegrity';
 import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';
 import { FilePreviewModal } from '../components/ui/FilePreviewModal';
-import { showToast } from '../components/ui/Toast';
+import { showToast } from '../components/ui/toast-store';
 import type { RequestDocumentRequest, ServiceRequest, UploadedFile } from '../types/database';
 
 const MAX_MSG_LENGTH = 1000;
@@ -94,7 +94,37 @@ export function RequestDetail() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
 
-  useEffect(() => { if (user && id) loadData(); }, [user, id]);
+  const loadData = useCallback(async () => {
+    try {
+      const { data: requestData, error: requestError } = await supabase.from('service_requests').select('*').eq('id', id).eq('user_id', user!.id).maybeSingle();
+      if (requestError) throw requestError;
+      if (!requestData) { navigate('/requests'); return; }
+      setRequest(requestData);
+      setEditTitle(requestData.title);
+      setEditDescription(requestData.description || '');
+      const { data: filesData } = await supabase.from('uploaded_files').select('*').eq('request_id', id).order('created_at', { ascending: false });
+      setFiles(filesData || []);
+      const { data: messagesData } = await supabase.from('request_messages').select('*').eq('request_id', id).eq('is_internal', false).order('created_at', { ascending: true });
+      setMessages(messagesData || []);
+      const { data: eventsData } = await supabase.from('request_events').select('*').eq('request_id', id).eq('visible_to_user', true).order('created_at', { ascending: true });
+      setEvents(eventsData || []);
+      const { data: documentRequestsData, error: documentRequestsError } = await supabase
+        .from('request_document_requests')
+        .select('*')
+        .eq('request_id', id)
+        .order('created_at', { ascending: false });
+      if (documentRequestsError) {
+        console.error('Error loading requested documents:', documentRequestsError);
+        setDocumentRequestLoadError('Nachforderungen konnten nicht geladen werden. Bitte laden Sie die Seite neu oder kontaktieren Sie uns.');
+      } else {
+        setDocumentRequestLoadError('');
+        setDocumentRequests(documentRequestsData || []);
+      }
+      setLoading(false);
+    } catch (error) { console.error('Error loading data:', error); setLoading(false); }
+  }, [id, navigate, user]);
+
+  useEffect(() => { if (user && id) void loadData(); }, [user, id, loadData]);
 
   useEffect(() => {
     if (!id) return;
@@ -141,36 +171,6 @@ export function RequestDetail() {
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  // Lädt Auftrag, Dateien, sichtbare Nachrichten, Ereignisse und Nachforderungen.
-  const loadData = async () => {
-    try {
-      const { data: requestData, error: requestError } = await supabase.from('service_requests').select('*').eq('id', id).eq('user_id', user!.id).maybeSingle();
-      if (requestError) throw requestError;
-      if (!requestData) { navigate('/requests'); return; }
-      setRequest(requestData);
-      setEditTitle(requestData.title);
-      setEditDescription(requestData.description || '');
-      const { data: filesData } = await supabase.from('uploaded_files').select('*').eq('request_id', id).order('created_at', { ascending: false });
-      setFiles(filesData || []);
-      const { data: messagesData } = await supabase.from('request_messages').select('*').eq('request_id', id).eq('is_internal', false).order('created_at', { ascending: true });
-      setMessages(messagesData || []);
-      const { data: eventsData } = await supabase.from('request_events').select('*').eq('request_id', id).eq('visible_to_user', true).order('created_at', { ascending: true });
-      setEvents(eventsData || []);
-      const { data: documentRequestsData, error: documentRequestsError } = await supabase
-        .from('request_document_requests')
-        .select('*')
-        .eq('request_id', id)
-        .order('created_at', { ascending: false });
-      if (documentRequestsError) {
-        console.error('Error loading requested documents:', documentRequestsError);
-        setDocumentRequestLoadError('Nachforderungen konnten nicht geladen werden. Bitte laden Sie die Seite neu oder kontaktieren Sie uns.');
-      } else {
-        setDocumentRequestLoadError('');
-        setDocumentRequests(documentRequestsData || []);
-      }
-      setLoading(false);
-    } catch (error) { console.error('Error loading data:', error); setLoading(false); }
-  };
 
   // Speichert Titel und Beschreibung des eigenen Auftrags.
   const handleSaveEdit = async () => {

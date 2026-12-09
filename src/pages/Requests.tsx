@@ -4,7 +4,7 @@ import {
   FileText, Search, Filter, ArrowRight, Plus, Clock,
   CheckCircle, AlertCircle, X,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { supabase } from '../lib/supabase';
 import { RequestStatusBadge } from '../components/ui/StatusBadge';
 import { SkeletonList } from '../components/ui';
@@ -39,11 +39,9 @@ export function Requests() {
     setSearchParams(params, { replace: true });
   }, [setSearchParams]);
 
-  useEffect(() => { syncToUrl(search, statusFilter, priorityFilter, sortBy); }, [search, statusFilter, priorityFilter, sortBy]);
+  useEffect(() => { syncToUrl(search, statusFilter, priorityFilter, sortBy); }, [syncToUrl, search, statusFilter, priorityFilter, sortBy]);
 
-  useEffect(() => { if (user) loadRequests(); }, [user]);
-
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('service_requests')
@@ -54,7 +52,9 @@ export function Requests() {
       setRequests(data || []);
     } catch (error) { console.error('Error loading requests:', error); }
     finally { setLoading(false); }
-  };
+  }, [user]);
+
+  useEffect(() => { if (user) void loadRequests(); }, [user, loadRequests]);
 
   const filtered = requests
     .filter((r) => {

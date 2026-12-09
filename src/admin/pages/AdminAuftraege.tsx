@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
@@ -39,11 +39,7 @@ export function AdminAuftraege() {
   const [filter, setFilter] = useState<string>('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
-  useEffect(() => {
-    loadRequests();
-  }, [filter, sortOrder]);
-
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     setLoading(true);
     try {
       let query = supabase
@@ -75,7 +71,11 @@ export function AdminAuftraege() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter, sortOrder]);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
 
   const filteredRequests = requests.filter((request) => {
     const searchLower = search.toLowerCase();

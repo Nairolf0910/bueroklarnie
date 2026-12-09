@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import type { CustomerDelivery, Profile, UploadedFile } from '../../types/database';
 
 const categories = ['Rechnung', 'Quittung', 'Bankauszug', 'Bewirtung', 'Reisekosten', 'Sonstiges'];

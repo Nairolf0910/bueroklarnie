@@ -1,20 +1,8 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../types/database';
-
-interface AuthContextType {
-  user: User | null;
-  session: Session | null;
-  profile: Profile | null;
-  isAdmin: boolean;
-  loading: boolean;
-  signUp: (email: string, password: string, fullName: string, companyName?: string) => Promise<{ error: Error | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from './auth-context';
 
 // Stellt Sitzungs- und Anmeldungszustände für die Anwendung bereit.
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -129,11 +117,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Gibt den Authentifizierungskontext für Komponenten zurück.
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}

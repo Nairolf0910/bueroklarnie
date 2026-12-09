@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bell,
@@ -11,7 +11,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import type { Notification } from '../types/database';
 
 const typeConfig: Record<string, { icon: React.ReactNode; color: string }> = {
@@ -31,13 +31,6 @@ export function NotificationDropdown() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (user) {
-      loadNotifications();
-      subscribeToNotifications();
-    }
-  }, [user]);
-
-  useEffect(() => {
     // Schließt das Menü bei Klick außerhalb.
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -48,7 +41,7 @@ export function NotificationDropdown() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -66,9 +59,9 @@ export function NotificationDropdown() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
-  const subscribeToNotifications = () => {
+  const subscribeToNotifications = useCallback(() => {
     if (!user) return;
 
     const channel = supabase
@@ -90,7 +83,13 @@ export function NotificationDropdown() {
     return () => {
       supabase.removeChannel(channel);
     };
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadNotifications();
+    return subscribeToNotifications();
+  }, [user, loadNotifications, subscribeToNotifications]);
 
   const markAsRead = async (notificationId: string) => {
     try {

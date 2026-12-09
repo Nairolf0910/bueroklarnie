@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import type { FaqEntry, ProcessStep, TrustItem, PricingPlan } from '../types/database';
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {

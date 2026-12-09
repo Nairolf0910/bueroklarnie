@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
@@ -8,7 +8,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import type { UploadedFile } from '../../types/database';
 
 interface FileWithDetails extends UploadedFile {
@@ -53,11 +53,7 @@ export function AdminDateien() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [actionError, setActionError] = useState('');
 
-  useEffect(() => {
-    loadFiles();
-  }, [categoryFilter, statusFilter]);
-
-  const loadFiles = async () => {
+  const loadFiles = useCallback(async () => {
     setLoading(true);
     try {
       let query = supabase
@@ -111,7 +107,11 @@ export function AdminDateien() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [categoryFilter, statusFilter]);
+
+  useEffect(() => {
+    void loadFiles();
+  }, [loadFiles]);
 
   const filteredFiles = files.filter((file) => {
     if (!search) return true;

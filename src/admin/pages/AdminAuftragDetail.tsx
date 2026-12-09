@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -84,18 +84,7 @@ export function AdminAuftragDetail() {
     { value: 'Sonstiges', label: 'Sonstiges' },
   ];
 
-  useEffect(() => {
-    if (id) {
-      loadData();
-    }
-  }, [id]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  // Lädt Auftrag, Kunde, Dateien, Nachrichten, Ereignisse und Nachforderungen.
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const { data: requestData, error: requestError } = await supabase
         .from('service_requests')
@@ -157,7 +146,16 @@ export function AdminAuftragDetail() {
       console.error('Error loading data:', error);
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
+
+  useEffect(() => {
+    if (id) void loadData();
+  }, [id, loadData]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
 
   // Erstellt eine Nachforderung mit Titel, Hinweis und optionalem Termin.
   const createDocumentRequest = async (e: React.FormEvent) => {

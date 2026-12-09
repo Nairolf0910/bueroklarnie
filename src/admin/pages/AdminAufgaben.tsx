@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ClipboardList,
@@ -30,11 +30,7 @@ export function AdminAufgaben() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'all' | 'urgent' | 'missing'>('all');
 
-  useEffect(() => {
-    loadRequests();
-  }, [view]);
-
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     try {
       let query = supabase
         .from('service_requests')
@@ -77,7 +73,11 @@ export function AdminAufgaben() {
       console.error('Error loading requests:', error);
       setLoading(false);
     }
-  };
+  }, [view]);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
 
   const getDaysSince = (date: string) => {
     const now = new Date();

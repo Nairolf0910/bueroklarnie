@@ -11,7 +11,7 @@ import {
   FolderOpen,
   Smartphone,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { supabase } from '../lib/supabase';
 import { calculateFileSha256 } from '../lib/fileIntegrity';
 import { recognizeInvoiceText, supportsInvoiceOcr } from '../lib/invoiceOcr';

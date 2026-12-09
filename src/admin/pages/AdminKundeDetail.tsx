@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Loader2,
@@ -47,13 +47,7 @@ export function AdminKundeDetail() {
   const [savingCustomerType, setSavingCustomerType] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (id) {
-      loadData();
-    }
-  }, [id]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
@@ -104,7 +98,11 @@ export function AdminKundeDetail() {
       console.error('Error loading profile:', error);
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
+
+  useEffect(() => {
+    if (id) void loadData();
+  }, [id, loadData]);
 
   const updateCustomerType = async (customerType: 'b2b' | 'b2c' | null) => {
     if (!profile) return;

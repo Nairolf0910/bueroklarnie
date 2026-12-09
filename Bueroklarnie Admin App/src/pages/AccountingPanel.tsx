@@ -802,6 +802,8 @@ export default function AccountingPanel({
   }, [customer.id]);
 
   useEffect(() => {
+    const effectRequestId = requestId.current + 1;
+    requestId.current = effectRequestId;
     void refresh();
     const channel = supabase.channel(`accounting-${customer.id}`)
       .on('postgres_changes', {
@@ -818,7 +820,7 @@ export default function AccountingPanel({
       }, () => void refresh())
       .subscribe();
     return () => {
-      requestId.current++;
+      if (requestId.current === effectRequestId) requestId.current++;
       void supabase.removeChannel(channel);
     };
   }, [customer.id, refresh]);

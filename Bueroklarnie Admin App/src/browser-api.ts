@@ -22,6 +22,13 @@ function downloadBytes(name: string, bytes: Uint8Array, type = 'application/octe
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function sanitizeFileName(name: string) {
+  return Array.from(name, (character) => {
+    const code = character.charCodeAt(0);
+    return '<>:"/\\|?*'.includes(character) || code <= 0x1f ? '_' : character;
+  }).join('');
+}
+
 if (!window.adminApi) {
   Object.defineProperty(window, 'adminApi', {
     configurable: true,
@@ -75,7 +82,7 @@ if (!window.adminApi) {
         }
         const written: string[] = [];
         for (const file of files) {
-          const safeName = file.name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+          const safeName = sanitizeFileName(file.name);
           const handle = await folder.getFileHandle(safeName, { create: true });
           const writable = await handle.createWritable();
           await writable.write(toBlob(file.base64));

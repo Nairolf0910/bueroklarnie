@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   User,
@@ -14,7 +14,7 @@ import {
   LogOut,
   Phone,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { supabase } from '../lib/supabase';
 
 type AlertType = { type: 'success' | 'error'; message: string } | null;
@@ -44,11 +44,7 @@ export function Profile() {
   // Logout
   const [loggingOut, setLoggingOut] = useState(false);
 
-  useEffect(() => {
-    if (user) loadProfile();
-  }, [user]);
-
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -64,7 +60,11 @@ export function Profile() {
     } finally {
       setLoadingProfile(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (user) void loadProfile();
+  }, [user, loadProfile]);
 
   // ── Save Profile ──────────────────────────────────────────────────────
   const handleSaveProfile = async (e: React.FormEvent) => {

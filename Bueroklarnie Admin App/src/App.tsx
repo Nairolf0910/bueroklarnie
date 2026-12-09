@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import JSZip from 'jszip';
@@ -31,6 +31,13 @@ const BACKUP_TABLES = [
   'accounting_entries', 'accounting_import_runs', 'customer_deliveries',
   'audit_logs',
 ];
+
+function sanitizeFileName(name: string) {
+  return Array.from(name, (character) => {
+    const code = character.charCodeAt(0);
+    return '<>:"/\\|?*'.includes(character) || code <= 0x1f ? '_' : character;
+  }).join('');
+}
 
 type AppView = 'files' | 'accounting' | 'training' | 'backups' | 'vault';
 
@@ -190,6 +197,66 @@ export default function App() {
   const [exportRuns, setExportRuns] = useState<Array<{ id: string; status: string; file_name: string | null; file_count: number; started_at: string }>>([]);
   const [pendingCustomerId, setPendingCustomerId] = useState('');
 
+  const loadCustomers = useCallback(async () => {
+    setLoading(true);
+    setAuthError('');
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', session?.user.id)
+      .maybeSingle();
+    if (profileError || profile?.role !== 'admin') {
+      setAuthError('Dieses Konto besitzt keinen Administratorzugang.');
+      setLoading(false);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .in('role', ['client', 'user'])
+      .order('full_name');
+    if (error) setAuthError(error.message);
+    setProfiles(data || []);
+    setLoading(false);
+  }, [session]);
+
+  const loadBackupContext = useCallback(async () => {
+    const { data: workspace, error: workspaceError } = await supabase
+      .from('workspaces')
+      .select('id')
+      .eq('slug', 'bueroklarnie')
+      .single();
+    if (workspaceError) {
+      setStatusMessage(`Büro-Mandant konnte nicht geladen werden: ${workspaceError.message}`);
+      return;
+    }
+    setWorkspaceId(workspace.id);
+    const { data, error } = await supabase
+      .from('backup_runs')
+      .select('*')
+      .eq('workspace_id', workspace.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (error) setStatusMessage(`Backup-Historie konnte nicht geladen werden: ${error.message}`);
+    else setBackupRuns((data || []) as BackupRun[]);
+    const { data: membershipData, error: membershipError } = await supabase
+      .from('workspace_members')
+      .select('user_id')
+      .eq('workspace_id', workspace.id);
+    if (membershipError) setStatusMessage(`Teamdaten konnten nicht geladen werden: ${membershipError.message}`);
+    const memberIds = (membershipData || []).map((member) => member.user_id);
+    if (memberIds.length) {
+      const { data: memberProfiles, error: memberProfileError } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, role, created_at')
+        .in('id', memberIds);
+      if (memberProfileError) setStatusMessage(`Teamprofile konnten nicht geladen werden: ${memberProfileError.message}`);
+      setWorkspaceMembers((memberProfiles || []) as Profile[]);
+    } else {
+      setWorkspaceMembers([]);
+    }
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
@@ -220,7 +287,7 @@ export default function App() {
       void loadCustomers();
       void loadBackupContext();
     }
-  }, [session]);
+  }, [session, loadCustomers, loadBackupContext]);
 
   useEffect(() => {
     setEInvoiceResult(null);
@@ -263,69 +330,7 @@ export default function App() {
         () => void loadBackupContext())
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [workspaceId]);
-
-  // Prüft die Admin-Sitzung und lädt die Kundenprofile.
-  const loadCustomers = async () => {
-    setLoading(true);
-    setAuthError('');
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', session?.user.id)
-      .maybeSingle();
-    if (profileError || profile?.role !== 'admin') {
-      setAuthError('Dieses Konto besitzt keinen Administratorzugang.');
-      setLoading(false);
-      return;
-    }
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .in('role', ['client', 'user'])
-      .order('full_name');
-    if (error) setAuthError(error.message);
-    setProfiles(data || []);
-    setLoading(false);
-  };
-
-  // Lädt den Büro-Workspace, Backup-Historie und Teammitglieder.
-  const loadBackupContext = async () => {
-    const { data: workspace, error: workspaceError } = await supabase
-      .from('workspaces')
-      .select('id')
-      .eq('slug', 'bueroklarnie')
-      .single();
-    if (workspaceError) {
-      setStatusMessage(`Büro-Mandant konnte nicht geladen werden: ${workspaceError.message}`);
-      return;
-    }
-    setWorkspaceId(workspace.id);
-    const { data, error } = await supabase
-      .from('backup_runs')
-      .select('*')
-      .eq('workspace_id', workspace.id)
-      .order('created_at', { ascending: false })
-      .limit(20);
-    if (error) setStatusMessage(`Backup-Historie konnte nicht geladen werden: ${error.message}`);
-    else setBackupRuns((data || []) as BackupRun[]);
-    const { data: membershipData, error: membershipError } = await supabase
-      .from('workspace_members')
-      .select('user_id')
-      .eq('workspace_id', workspace.id);
-    if (membershipError) setStatusMessage(`Teamdaten konnten nicht geladen werden: ${membershipError.message}`);
-    const memberIds = (membershipData || []).map((member) => member.user_id);
-    if (memberIds.length) {
-      const { data: memberProfiles, error: memberProfileError } = await supabase
-        .from('profiles')
-        .select('id, full_name, email, role, created_at')
-        .in('id', memberIds);
-      if (memberProfileError) setStatusMessage(`Teamprofile konnten nicht geladen werden: ${memberProfileError.message}`);
-      setWorkspaceMembers((memberProfiles || []) as Profile[]);
-    } else {
-      setWorkspaceMembers([]);
-    }
-  };
+  }, [workspaceId, loadBackupContext]);
 
   // Lädt Aufträge, Dateien und Exporthistorie des ausgewählten Kunden.
   const loadCustomerData = async (customerId: string) => {
@@ -1053,7 +1058,7 @@ export default function App() {
         const response = await fetch(signedUrl);
         if (!response.ok) throw new Error(`Datei ${file.file_name} konnte nicht geladen werden (HTTP ${response.status}).`);
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const safeName = file.file_name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+        const safeName = sanitizeFileName(file.file_name);
         archive.file(`documents/${file.user_id}/${file.id}_${safeName}`, bytes);
       }
 
@@ -1162,14 +1167,6 @@ export default function App() {
       : 'entschlüsselt und als Browser-Downloads bereitgestellt';
     setStatusMessage(`${filesToWrite.length} Backupdateien wurden ${storageMessage}. Die Datenbankdateien liegen als JSON vor; ein automatisches Einspielen erfolgt nicht.`);
   };
-
-  const trainingSteps = [
-    { id: 'auth', title: 'Sicher anmelden', description: 'Melde dich nur mit deinem persönlichen Admin-Konto an.' },
-    { id: 'customer', title: 'Kundenakte öffnen', description: 'Prüfe Kontaktdaten und offene Aufträge des Kunden.' },
-    { id: 'review', title: 'Belege erfassen und prüfen', description: 'Kategorisiere Dokumente, ergänze Steuerangaben und kontrolliere OCR-Ergebnisse.' },
-    { id: 'export', title: 'Export nachvollziehen', description: 'Erstelle eine geordnete Akte und prüfe Exportstatus und Prüfsumme.' },
-    { id: 'backup', title: 'Verschlüsseltes Backup erstellen', description: 'Sichere Datenbank und Originaldateien lokal und im privaten Cloud-Bucket.' },
-  ];
 
   if (authLoading) {
     return <div className="screen-center"><Loader2 className="spin" /> <span>Anmeldung wird geprüft...</span></div>;

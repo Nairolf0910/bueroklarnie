@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bell,
@@ -12,7 +12,7 @@ import {
   Check,
   Loader2,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { supabase } from '../lib/supabase';
 import type { Notification } from '../types/database';
 
@@ -31,12 +31,8 @@ export function Notifications() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
-  useEffect(() => {
-    if (user) loadNotifications();
-  }, [user]);
-
   // Lädt alle Benachrichtigungen des angemeldeten Benutzers.
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -53,7 +49,11 @@ export function Notifications() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (user) void loadNotifications();
+  }, [user, loadNotifications]);
 
   const markAsRead = async (notificationId: string) => {
     try {
