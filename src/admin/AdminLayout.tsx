@@ -17,6 +17,8 @@ import {
   GraduationCap,
   UserCog,
   PackageCheck,
+  FileSpreadsheet,
+  ExternalLink,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/useAuth';
@@ -127,6 +129,16 @@ export function AdminLayout() {
               )}
             </NavLink>
           ))}
+          <a
+            href="/admin-app/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/60 hover:bg-white/8 hover:text-white transition-all"
+          >
+            <FileSpreadsheet className="w-4 h-4 flex-shrink-0" />
+            <span className="flex-1">Buchhaltung & Sicherungen</span>
+            <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" />
+          </a>
         </nav>
 
         {/* User + Abmelden */}

@@ -76,6 +76,7 @@ Die älteren Storage-Policies für `documents` und `admin-backups` werden wie ob
 
 ## Gemeinsames Web-Dashboard und Desktop-App
 
+- Im Website-Adminbereich öffnet **Buchhaltung & Sicherungen** in der Navigation die browserbasierte Admin-App mit Buchhaltung/GuV, Excel-Import/-Export, erweiterten Belegwerkzeugen und verschlüsselten Cloud-Backups. Der **Lokale Tresor** und die Mustang-E-Rechnungsprüfung bleiben Desktop-Funktionen.
 - Website-Admin: **Admin → Belegakten & PDFs**. Dort Kundenbelege auswählen, Reihenfolge ändern, eine geordnete PDF-Akte erstellen und direkt im Kunden-Dashboard bereitstellen.
 - Desktop-App und Website arbeiten auf denselben Supabase-Daten. Eine separat erstellte PDF wird ebenfalls im privaten Kundenkonto veröffentlicht; das lokale Speichern bleibt optional.
 - In der Website-Kundenakte und auf der Belegakten-Seite öffnet **Desktop-App öffnen** die installierte Anwendung direkt bei diesem Kunden. Die Desktop-App muss auf dem Rechner installiert sein; beim ersten Öffnen meldet sich der Admin in der App separat mit seinem Supabase-Admin-Konto an.

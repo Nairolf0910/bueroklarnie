@@ -26,7 +26,7 @@ export function DashboardWelcome({
 }) {
   if (isNewUser) {
     return (
-      <div className="mb-8 rounded-2xl bg-gradient-to-br from-petrol-600 to-dark-blue-800 p-8 text-white">
+      <div className="mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-petrol-600 via-petrol-700 to-dark-blue-800 p-7 sm:p-8 text-white shadow-[0_16px_40px_rgba(35,128,137,0.16)]">
         <div className="flex items-start gap-4">
           <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-white/20">
             <Sparkles className="h-6 w-6" />
@@ -41,9 +41,12 @@ export function DashboardWelcome({
   }
 
   return (
-    <div className="mb-8">
-      <h1 className="text-3xl font-bold text-dark-blue-900">Willkommen, {firstName}!</h1>
-      {companyName && <p className="mt-1 text-anthracite-600">{companyName}</p>}
+    <div className="mb-7 flex items-end justify-between gap-4">
+      <div>
+        <p className="mb-1 text-sm font-medium text-petrol-700">Ihr Kundenbereich</p>
+        <h1 className="text-3xl font-bold tracking-tight text-dark-blue-900">Willkommen, {firstName}!</h1>
+        {companyName && <p className="mt-1 text-anthracite-600">{companyName}</p>}
+      </div>
     </div>
   );
 }
@@ -82,7 +85,7 @@ export function DashboardQuickActions({ isNewUser }: { isNewUser: boolean }) {
   const requestTitle = isNewUser ? 'Ersten Auftrag erstellen' : 'Neuen Auftrag erstellen';
   const requestDescription = isNewUser ? 'Starte jetzt — dauert weniger als 2 Minuten' : 'Prüfung beantragen';
   const uploadAction = (
-    <Link key="upload" to="/upload" className="group flex items-center gap-6 rounded-xl bg-petrol-600 p-6 text-white transition-colors hover:bg-petrol-700">
+    <Link key="upload" to="/upload" className="group flex items-center gap-5 rounded-2xl bg-[linear-gradient(135deg,#258c70,#2daf8a)] p-6 text-white shadow-[0_12px_30px_rgba(37,140,112,0.16)] transition-all hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(37,140,112,0.22)]">
       <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-xl bg-white/20 transition-transform group-hover:scale-110">
         <Upload className="h-8 w-8" />
       </div>
@@ -94,7 +97,7 @@ export function DashboardQuickActions({ isNewUser }: { isNewUser: boolean }) {
     </Link>
   );
   const requestAction = (
-    <Link key="request" to="/request/new" className="group flex items-center gap-6 rounded-xl bg-dark-blue-900 p-6 text-white transition-colors hover:bg-dark-blue-800">
+    <Link key="request" to="/request/new" className="group flex items-center gap-5 rounded-2xl bg-[linear-gradient(135deg,#121c2b,#303f55)] p-6 text-white shadow-[0_12px_30px_rgba(18,28,43,0.12)] transition-all hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(18,28,43,0.18)]">
       <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-xl bg-white/10 transition-transform group-hover:scale-110">
         <FileText className="h-8 w-8" />
       </div>

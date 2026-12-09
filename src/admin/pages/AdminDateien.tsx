@@ -6,6 +6,7 @@ import {
   Loader2,
   Download,
   Archive,
+  ExternalLink,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/useAuth';
@@ -179,6 +180,15 @@ export function AdminDateien() {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3">
+          <a
+            href="/admin-app/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-petrol-200 px-3 py-2 text-sm font-medium text-petrol-700 hover:bg-petrol-50"
+          >
+            Erweiterte Belegverwaltung
+            <ExternalLink className="h-4 w-4" />
+          </a>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-anthracite-400" />
             <input

@@ -40,7 +40,7 @@ export function Header() {
 
   return (
     <header
-      className="bg-white border-b border-anthracite-100 sticky z-50"
+      className="bg-white/95 backdrop-blur-xl border-b border-anthracite-100 sticky z-50 shadow-[0_1px_10px_rgba(26,32,82,0.03)]"
       style={{
         top: 'env(safe-area-inset-top, 0px)',
         paddingTop: 'env(safe-area-inset-top, 0px)',
@@ -48,9 +48,11 @@ export function Header() {
     >
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <Link to="/" className="flex items-center gap-2">
-            <FileCheck className="w-8 h-8 text-petrol-600" />
-            <span className="text-xl font-semibold text-dark-blue-900">BüroKlarNie</span>
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-50">
+              <FileCheck className="w-5 h-5 text-petrol-700" />
+            </span>
+            <span className="text-lg font-bold tracking-tight text-dark-blue-900">BüroKlarNie</span>
           </Link>
 
           {/* Desktop Navigation */}

@@ -1570,7 +1570,7 @@ function FileEditor({
             {supportsAdminOcr(file) && (
               <button type="button" onClick={() => onOcr(file)} disabled={file.ocr_status === 'laufend'}><ScanText /> OCR</button>
             )}
-            {/\.(pdf|xml)$/i.test(file.file_name) && (
+            {window.adminApi.isDesktop && /\.(pdf|xml)$/i.test(file.file_name) && (
               <button type="button" onClick={() => onEInvoice(file)} disabled={file.e_invoice_status === 'laufend'}>
                 <FileCheck2 /> {file.e_invoice_status === 'laufend' ? 'Prüfung läuft…' : 'E-Rechnung prüfen'}
               </button>

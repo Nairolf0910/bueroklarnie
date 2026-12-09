@@ -54,7 +54,7 @@ export function Register() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-anthracite-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(46,159,168,0.11),_transparent_36%),#f7f9f9] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
           <Link to="/" className="flex items-center justify-center gap-2">
             <FileCheck className="w-10 h-10 text-petrol-600" />
@@ -99,7 +99,7 @@ export function Register() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10 border border-anthracite-100">
+        <div className="bg-white py-8 px-5 shadow-[0_20px_50px_rgba(26,32,82,0.08)] rounded-2xl sm:px-10 border border-anthracite-100">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">

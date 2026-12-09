@@ -12,7 +12,7 @@
   }
 
   body {
-    @apply text-anthracite-600 antialiased;
+    @apply text-anthracite-600 antialiased bg-[#f7f9f9];
     overflow-x: hidden;
     max-width: 100vw;
     /* Safe-area unten (Home-Bar) und seitlich (Landscape-Notch) */
@@ -25,9 +25,37 @@
     word-break: break-word;
     overflow-wrap: break-word;
   }
+
+  ::selection {
+    @apply bg-petrol-200 text-dark-blue-900;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer utilities {
+  .surface-card {
+    @apply rounded-2xl border border-anthracite-100 bg-white shadow-[0_1px_2px_rgba(26,32,82,0.04),0_8px_24px_rgba(26,32,82,0.04)];
+  }
+
+  .surface-muted {
+    @apply rounded-2xl border border-anthracite-100 bg-[#fafbfb];
+  }
+
+  .focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-petrol-500 focus:ring-offset-2;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
   .line-clamp-1 {
     display: -webkit-box;
     -webkit-line-clamp: 1;

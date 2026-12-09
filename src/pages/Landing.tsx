@@ -297,7 +297,7 @@ export function Landing() {
     <div className="bg-white">
       {/* Navigation Bar – safe-area für Notch/Statusleiste */}
       <header
-        className="fixed left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-anthracite-100"
+        className="fixed left-0 right-0 z-50 bg-white/90 backdrop-blur-xl border-b border-white/60 shadow-[0_6px_30px_rgba(18,28,43,0.04)]"
         style={{
           top: 0,
           paddingTop: 'env(safe-area-inset-top, 0px)',
@@ -305,9 +305,11 @@ export function Landing() {
       >
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2">
-              <FileCheck className="w-8 h-8 text-petrol-600" />
-              <span className="text-xl font-bold text-dark-blue-900">BüroKlarNie</span>
+            <Link to="/" className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-petrol-500 to-mint-500 shadow-sm shadow-petrol-500/20">
+                <FileCheck className="w-5 h-5 text-white" />
+              </span>
+              <span className="text-lg font-bold tracking-tight text-dark-blue-900">BüroKlarNie</span>
             </Link>
             <div className="hidden md:flex items-center gap-8">
               <a href="#leistungen" className="text-sm text-anthracite-600 hover:text-dark-blue-900 transition-colors">Leistungen</a>
@@ -366,35 +368,34 @@ export function Landing() {
 
       {/* Hero – Abstand = Navbar-Höhe (64px) + Safe-Area oben */}
       <section
-        className="relative min-h-screen flex items-center bg-gradient-to-br from-dark-blue-900 via-dark-blue-800 to-petrol-900 text-white overflow-hidden"
+        className="relative min-h-[720px] lg:min-h-[780px] flex items-center bg-[linear-gradient(135deg,#121c2b_0%,#202d40_55%,#145c63_100%)] text-white overflow-hidden"
         style={{ paddingTop: 'calc(64px + env(safe-area-inset-top, 0px))' }}
       >
         <div className="absolute inset-0">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-petrol-500/20 rounded-full blur-3xl animate-pulse" />
-          <div className="absolute bottom-20 right-10 w-96 h-96 bg-dark-blue-500/30 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' } as React.CSSProperties} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] border border-white/5 rounded-full" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] border border-white/5 rounded-full" />
+          <div className="absolute -top-32 left-[8%] h-96 w-96 rounded-full bg-mint-500/20 blur-[100px]" />
+          <div className="absolute bottom-[-10rem] right-[-4rem] h-[32rem] w-[32rem] rounded-full bg-coral-500/10 blur-[120px]" />
+          <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.9) 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-32 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 relative z-10">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className={`transition-all duration-1000 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 border border-white/20 rounded-full text-sm text-petrol-200 mb-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-mint-500/10 border border-mint-400/25 rounded-full text-sm text-mint-100 mb-6">
                 <Zap className="w-4 h-4" />
                 Für Selbständige in Deutschland
               </div>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-6">
+              <h1 className="text-balance text-4xl md:text-5xl lg:text-[4.25rem] font-bold leading-[1.06] tracking-tight mb-6">
                 Belege perfekt
-                <span className="block text-petrol-400">organisiert & geprüft</span>
+                <span className="block text-mint-400">organisiert & geprüft</span>
               </h1>
-              <p className="text-xl text-anthracite-300 mb-8 leading-relaxed max-w-xl">
+              <p className="text-lg md:text-xl text-slate-300 mb-8 leading-relaxed max-w-xl">
                 Wir bereiten Ihre Rechnungen und Quittungen strukturiert vor – die ideale Grundlage
                 für Ihre EÜR oder die Übergabe an den Steuerberater.
               </p>
               <div className="flex flex-wrap gap-4 mb-8">
-                <Link to="/registrieren" className="inline-flex items-center gap-2 px-8 py-4 bg-petrol-500 hover:bg-petrol-600 text-white rounded-xl text-lg font-semibold transition-all transform hover:scale-105 shadow-lg shadow-petrol-500/25">
+                <Link to="/registrieren" className="inline-flex items-center gap-2 px-7 py-3.5 bg-mint-500 hover:bg-mint-400 text-ink-900 rounded-xl text-base font-bold transition-all hover:-translate-y-0.5 shadow-lg shadow-mint-500/20">
                   Jetzt starten <ArrowRight className="w-5 h-5" />
                 </Link>
-                <a href="#leistungen" className="inline-flex items-center gap-2 px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-xl text-lg font-semibold transition-all border border-white/20">
+                <a href="#leistungen" className="inline-flex items-center gap-2 px-7 py-3.5 bg-white/[0.07] hover:bg-white/[0.13] text-white rounded-xl text-base font-semibold transition-all border border-white/15 hover:-translate-y-0.5">
                   Mehr erfahren
                 </a>
               </div>
@@ -412,14 +413,24 @@ export function Landing() {
             </div>
             <div className={`hidden lg:block transition-all duration-1000 delay-300 ${isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'}`}>
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-r from-petrol-500 to-dark-blue-500 rounded-3xl blur-2xl opacity-30" />
-                <div className="relative bg-white/10 backdrop-blur-sm border border-white/20 rounded-3xl p-8">
+                <div className="absolute -inset-5 rounded-[2rem] bg-gradient-to-r from-mint-500/20 to-coral-400/10 blur-2xl" />
+                <div className="relative bg-white/[0.08] backdrop-blur-md border border-white/15 rounded-3xl p-6 shadow-2xl shadow-ink-900/20">
+                  <div className="mb-5 flex items-center justify-between px-1">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-[0.18em] text-mint-400">Aktuelle Belegakte</p>
+                      <p className="mt-1 text-sm font-semibold text-white">Geschäftsjahr 2026</p>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-full bg-mint-400/10 px-3 py-1.5 text-xs font-semibold text-mint-300">
+                      <span className="h-2 w-2 rounded-full bg-mint-400 shadow-[0_0_12px_rgba(73,199,161,.9)]" />
+                      Bereit
+                    </div>
+                  </div>
                   <div className="space-y-4">
                     {[{Icon: FileText, label: 'Belege organisiert', sub: 'Kategorisiert & geprüft'},{Icon: ClipboardCheck, label: 'Vollständigkeitsprüfung', sub: 'Alle Angaben korrekt'},{Icon: TrendingUp, label: 'EÜR-vorbereitet', sub: 'Bereit für den Berater'}].map(({Icon, label, sub}, i) => (
-                      <div key={i} className="bg-white/10 rounded-xl p-4 flex items-center gap-4">
-                        <div className="w-12 h-12 bg-petrol-500/30 rounded-lg flex items-center justify-center"><Icon className="w-6 h-6 text-petrol-300" /></div>
+                      <div key={i} className="group bg-white/[0.09] rounded-2xl p-4 flex items-center gap-4 border border-white/[0.06] transition-all duration-300 hover:translate-x-1 hover:bg-white/[0.13]">
+                        <div className="w-12 h-12 bg-mint-400/15 rounded-xl flex items-center justify-center"><Icon className="w-6 h-6 text-mint-300" /></div>
                         <div className="flex-1"><p className="text-white font-medium">{label}</p><p className="text-anthracite-400 text-sm">{sub}</p></div>
-                        <CheckCircle className="w-6 h-6 text-green-400" />
+                        <CheckCircle className="w-6 h-6 text-mint-400" />
                       </div>
                     ))}
                   </div>
@@ -436,13 +447,13 @@ export function Landing() {
       </section>
 
       {/* Stats */}
-      <section id="stats" className="py-16 bg-white border-b border-anthracite-100">
+      <section id="stats" className="py-10 sm:py-12 bg-white border-b border-anthracite-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {stats.map((stat, index) => (
-              <div key={index} className="text-center">
-                <p className="text-4xl md:text-5xl font-bold text-dark-blue-900 mb-2">{stat.value}</p>
-                <p className="text-anthracite-600">{stat.label}</p>
+              <div key={index} className="surface-muted min-h-28 text-center px-3 py-5 transition-transform duration-300 hover:-translate-y-1">
+                <p className="text-3xl md:text-4xl font-bold tracking-tight text-dark-blue-900 mb-2">{stat.value}</p>
+                <p className="text-sm text-anthracite-600">{stat.label}</p>
               </div>
             ))}
           </div>
