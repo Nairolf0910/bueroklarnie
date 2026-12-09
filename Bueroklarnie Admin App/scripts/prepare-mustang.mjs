@@ -103,7 +103,11 @@ try {
   if (runtimeHash !== runtimePackage.checksum.toLowerCase()) throw new Error('SHA-256-Prüfung der Java-Laufzeit fehlgeschlagen.');
   await writeFile(archivePath, runtimeArchive);
   await mkdir(extractedPath);
-  await execFileAsync('tar', ['-xf', archivePath, '-C', extractedPath], { timeout: 120_000 });
+  if (runtimePackage.name.toLowerCase().endsWith('.zip') && process.platform !== 'win32') {
+    await execFileAsync('python3', ['-m', 'zipfile', '-e', archivePath, extractedPath], { timeout: 120_000 });
+  } else {
+    await execFileAsync('tar', ['-xf', archivePath, '-C', extractedPath], { timeout: 120_000 });
+  }
 
   const javaHome = await findJavaHome(extractedPath);
   if (!javaHome) throw new Error('Java konnte im entpackten Adoptium-Paket nicht gefunden werden.');
